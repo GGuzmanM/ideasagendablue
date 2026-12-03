@@ -774,7 +774,243 @@ export function CrashPixel({ lado = 2, className }: { lado?: number; className?:
 export const MarsupialPixel = CrashPixel;
 
 // ============================================================================
-// 8. ESCENA INTERACTIVA Y PERSONAJE PREDETERMINADO
+// 8. MAPACHE REAL CON CORONA Y FRESITA (Sprite kawaii 30x27)
+// ============================================================================
+const COLORES_MAPACHE: Record<string, string> = {
+  k: '#1f242d', // Contorno oscuro suave
+  d: '#4b5563', // Contorno medio gris oscuro
+  C: '#fbbf24', // Corona dorada
+  c: '#d97706', // Corona sombra
+  J: '#ef4444', // Joyita roja
+  G: '#cbd5e1', // Pelaje gris plata suave
+  g: '#94a3b8', // Pelaje gris medio (sombra)
+  M: '#475569', // Antifaz y rayas cola gris oscuro
+  m: '#334155', // Antifaz sombra profunda
+  E: '#f8fafc', // Crema/blanco (hocico, borde oreja, pancita)
+  e: '#e2e8f0', // Crema sombra
+  N: '#0f172a', // Pupila y naricita
+  W: '#ffffff', // Destello blanco en ojitos
+  P: '#fda4af', // Rubor rosado tierno
+  F: '#ef4444', // Fresa rojo brillante
+  f: '#dc2626', // Fresa sombra
+  s: '#7f1d1d', // Semillitas
+  w: '#fca5a5', // Brillo fresa
+  H: '#a3e635', // Hoja verde lima
+  h: '#65a30d', // Tallo / sombra hoja
+};
+
+const MAPACHE_BASE = [
+  '...........k...k...k..............', // 0: Puntas corona
+  '..........kCk.kCk.kCk.............', // 1: Picos dorados
+  '..........kCCkCCCkCCk.............', // 2: Cuerpo corona
+  '..........kCcJcCcJcCk.............', // 3: Joyas rojas
+  '.......kkk.kCCCCCCCk.kkk..........', // 4: Orejitas triangulares + corona
+  '......kEEk.kGGGGGGGk.kEEk.........', // 5: Borde interno claro orejas
+  '......kEMkGGGGGGGGGGGkMEk.........', // 6: Orejitas + tope cabeza
+  '......kGGkGGGGGGGGGGGkGGk.........', // 7: Cabeza
+  '.....kGGGGGGGGgGgGGGGGGGGk........', // 8: Frente con rayita típica
+  '..................................', // 9: (Antifaz + ojitos)
+  '..................................', // 10: (Antifaz + hocico crema + nariz)
+  '....kGGGGMMMMEEEEEEMMMMGGGk.......', // 11: Cachetes peludos + hocico crema
+  '.....kkGGGGGEEmmmEEGGGGGkk........', // 12: Sonrisita dulce suave
+  '......kGGGGgEEEEEEEgGGGGk.........', // 13: Cuello y pancita crema
+  '..kkk.kGGGGgEEEEEEgGGhkGk.........', // 14: Punta cola izq + tallo fresa
+  '.kMMMkGGGGgEEEEEkkHHHkk...........', // 15: Cola esponjosa (anillo oscuro) + hojas
+  'kGGGGkGGGGgEEEkkHHHHHHHk..........', // 16: Cola esponjosa (anillo claro) + hojas
+  'kMMMMkGGGgEEkFFFFwwFFFFk..........', // 17: Cola esponjosa (anillo oscuro) + fresa
+  'kGGGGkGGkkkFFsFFFFFFsFFk..........', // 18: Cola esponjosa + bracito abrazando
+  'kMMMMkGkGGGkFFFFFFFFFFFk..........', // 19: Cola esponjosa + brazo + fresa
+  '.kGGGkkGGGGkFFsFFFFFsFFk..........', // 20: Base cola curvándose hacia el cuerpo
+  '..kMMGGGGGGkFFFFFFFFFFFk..........', // 21: Unión cola-cuerpo + fresa
+  '...kkGGGGGGkFFsFFFFsFFFk..........', // 22: Cuerpo redondeado + fresa
+  '.....kGGkkkGkFFFFFFFFfk...........', // 23: Patita izq + fresa
+  '.....kEEkGGGgkFFsFFsFfk...........', // 24: Patita izq crema + fresa
+  '.....kEEkGGGGgkffffffk............', // 25: Patita + punta fresa
+  '......kk.kkkkk.kkkkkk.............', // 26: Suelo
+];
+
+const MAPACHE_OJOS_ABIERTOS = [
+  { fila: 9,  mapa: '.....kGGkMMMkGGgGGkMMMkGGk........' },
+  { fila: 10, mapa: '....kGGkMMWNmkENEmkWNMMkGGk.......' },
+];
+
+const MAPACHE_OJOS_CERRADOS = [
+  { fila: 9,  mapa: '.....kGGkMMMkGGgGGkMMMkGGk........' },
+  { fila: 10, mapa: '....kGGkMMkkMkENEmkMkkMMkGGk......' },
+];
+
+export function MapachePixel({ lado = 2, className }: { lado?: number; className?: string }) {
+  const ancho = Math.max(...MAPACHE_BASE.map((f) => f.length));
+  const alto = MAPACHE_BASE.length;
+
+  return (
+    <svg
+      aria-hidden
+      width={ancho * lado}
+      height={alto * lado}
+      viewBox={`0 0 ${ancho} ${alto}`}
+      shapeRendering="crispEdges"
+      className={className}
+    >
+      {MAPACHE_BASE.flatMap((fila, y) => [...fila].map((c, x) => {
+        if (c === '.') return null;
+        return (
+          <rect
+            key={`mapache-base-${x}-${y}`}
+            x={x} y={y} width={1} height={1}
+            fill={COLORES_MAPACHE[c]}
+          />
+        );
+      }))}
+
+      <g className="navidad-ojos-abiertos">
+        {MAPACHE_OJOS_ABIERTOS.flatMap(({ fila, mapa }) => [...mapa].map((c, x) => {
+          if (c === '.') return null;
+          return (
+            <rect
+              key={`mapache-open-${x}-${fila}`}
+              x={x} y={fila} width={1} height={1}
+              fill={COLORES_MAPACHE[c]}
+            />
+          );
+        }))}
+      </g>
+
+      <g className="navidad-ojos-cerrados">
+        {MAPACHE_OJOS_CERRADOS.flatMap(({ fila, mapa }) => [...mapa].map((c, x) => {
+          if (c === '.') return null;
+          return (
+            <rect
+              key={`mapache-closed-${x}-${fila}`}
+              x={x} y={fila} width={1} height={1}
+              fill={COLORES_MAPACHE[c]}
+            />
+          );
+        }))}
+      </g>
+    </svg>
+  );
+}
+
+// ============================================================================
+// 9. TORTUGA CON LENTES EN PUNTA (Estilo sprite clásico GBA 32x29)
+// ============================================================================
+const COLORES_SQUIRTLE: Record<string, string> = {
+  k: '#101c2e', // Contorno oscuro azulado GBA
+  K: '#020617', // Lentes negros en punta
+  W: '#ffffff', // Reflejo blanco en lentes y borde caparazón
+  w: '#cbd5e1', // Sombra borde caparazón
+  L: '#99e6ff', // Brillo celeste claro
+  A: '#50b5e0', // Celeste principal
+  a: '#2b7a9e', // Celeste sombra
+  P: '#f6e7a6', // Pecho amarillo crema GBA
+  p: '#cfb86d', // Pecho sombra
+  d: '#8a7335', // Líneas del caparazón frontal
+  B: '#b85c38', // Caparazón trasero marrón rojizo
+  b: '#7a371c', // Caparazón trasero sombra
+};
+
+const SQUIRTLE_BASE = [
+  '.........kkkkkkkk...............', // 0: Tope cabeza redonda GBA
+  '.......kkLLAAAAAAkk.............', // 1: Brillo frente
+  '......kLLLAAAAAAAAAk............', // 2: Frente
+  'kk...kLLAAAAAAAAAAAAk......kk...', // 3: Puntas superiores de los lentes
+  'kKKk.kAAAAAAAAAAAAAAk...kkKKk...', // 4: Puntas gruesas subiendo
+  '.kKKKkAAAAAAAAAAAAAAAk.kKKKk....', // 5: Lentes altos angulados
+  '................................', // 6: (Lentes altos parte sup con reflejos)
+  '................................', // 7: (Lentes altos parte med con reflejos)
+  '................................', // 8: (Lentes altos parte inf + puente V)
+  '.....kKKKKKKKkkKKKKKKKk.........', // 9: Base gruesa de lentes en V
+  '.....kAAAAAAAAAAAAAAAk..........', // 10: Mejillas
+  '......kAAkkkkkkkkAAk............', // 11: Sonrisa clásica
+  '.......kAAAAAAAAaak.............', // 12: Mentón con sombra
+  '......kkAAAAAAAaakWk............', // 13: Cuello + borde blanco caparazón
+  '....kkLLAAkkkkkAAkWBk...........', // 14: Brazo izq adelante + borde blanco + marrón
+  '...kLLAAAAkAAAkAAkWBBk..........', // 15: Brazo izq + pecho + caparazón
+  '...kAAaaaakPPPkkWkWBBBk.........', // 16: Mano + caparazón frontal + marrón
+  '....kkPPPPPPPPPPkWWBBBk...kkk...', // 17: Pecho crema + tope cola
+  '.....kPPPPdPPPPPPkWBBBBk.kLLAk..', // 18: Placas pecho + espiral cola
+  '.....kPPPPdPPPPPPkWBBBBk.kLAaAk.', // 19: Placas pecho + cola
+  '....kPPdddddddddPkWWBBBk.kAkAAk.', // 20: Línea horizontal limpia + cola
+  '....kPPPPPdPPPPPPkWBBBBk.kAAAAk.', // 21: Placas inferiores + cola
+  '...kAAkPPPdPPPPPkAAkBBk..kAAaak.', // 22: Piernas + cola
+  '..kLAAkPPpdpppppkAAkBk..kAAaak..', // 23: Muslos + sombra caparazón + cola
+  '..kAAAkpppppppppkAAakk.kAAaak...', // 24: Piernas + unión cola
+  '..kAAaak.kkkkkkk.kAAakkkAAak....', // 25: Pies y cola conectada
+  '.kLAAak...........kAAaakkak.....', // 26: Garras / pies
+  '.kAAak............kAAak.........', // 27: Base pies
+  '..kkk..............kkk..........', // 28: Suelo
+];
+
+const SQUIRTLE_BRILLO_1 = [
+  { fila: 6, mapa: '..kKKKKWWKKkAAAAkKKWWKKKKk......' },
+  { fila: 7, mapa: '...kKKKWWKKKkkkkKKKWWKKKk.......' },
+  { fila: 8, mapa: '....kKKWWKKKKKKKKKKWWKKk........' },
+];
+
+const SQUIRTLE_BRILLO_2 = [
+  { fila: 6, mapa: '..kKKKKKWWKkAAAAkKKKWWKKKk......' },
+  { fila: 7, mapa: '...kKKKKWWKKkkkkKKKKWWKKk.......' },
+  { fila: 8, mapa: '....kKKKWWKKKKKKKKWWKKKk........' },
+];
+
+export function SquirtlePixel({ lado = 2, className }: { lado?: number; className?: string }) {
+  const ancho = Math.max(...SQUIRTLE_BASE.map((f) => f.length));
+  const alto = SQUIRTLE_BASE.length;
+
+  return (
+    <svg
+      aria-hidden
+      width={ancho * lado}
+      height={alto * lado}
+      viewBox={`0 0 ${ancho} ${alto}`}
+      shapeRendering="crispEdges"
+      className={className}
+    >
+      {SQUIRTLE_BASE.flatMap((fila, y) => [...fila].map((c, x) => {
+        if (c === '.') return null;
+        return (
+          <rect
+            key={`squirtle-base-${x}-${y}`}
+            x={x} y={y} width={1} height={1}
+            fill={COLORES_SQUIRTLE[c]}
+          />
+        );
+      }))}
+
+      <g className="navidad-ojos-abiertos">
+        {SQUIRTLE_BRILLO_1.flatMap(({ fila, mapa }) => [...mapa].map((c, x) => {
+          if (c === '.') return null;
+          return (
+            <rect
+              key={`squirtle-open-${x}-${fila}`}
+              x={x} y={fila} width={1} height={1}
+              fill={COLORES_SQUIRTLE[c]}
+            />
+          );
+        }))}
+      </g>
+
+      <g className="navidad-ojos-cerrados">
+        {SQUIRTLE_BRILLO_2.flatMap(({ fila, mapa }) => [...mapa].map((c, x) => {
+          if (c === '.') return null;
+          return (
+            <rect
+              key={`squirtle-closed-${x}-${fila}`}
+              x={x} y={fila} width={1} height={1}
+              fill={COLORES_SQUIRTLE[c]}
+            />
+          );
+        }))}
+      </g>
+    </svg>
+  );
+}
+
+export const TortugaPixel = SquirtlePixel;
+
+// ============================================================================
+// 10. ESCENA INTERACTIVA Y PERSONAJE PREDETERMINADO
 // ============================================================================
 
 export type Seccion = 'dech' | 'dasan' | 'gaman' | 'jaruiz' | 'institucional' | 'dasirvas';
@@ -865,6 +1101,8 @@ export function EscenaPixel({ compacto = false }: { compacto?: boolean }) {
 
   let mascota: ReactNode = null;
   if (personaje === 'crash') mascota = <CrashPixel lado={2} />;
+  else if (personaje === 'mapache') mascota = <MapachePixel lado={2} />;
+  else if (personaje === 'squirtle') mascota = <SquirtlePixel lado={2} />;
   else if (personaje === 'harry') mascota = <HarryPixel lado={2} />;
   else if (personaje === 'bob') mascota = <BobPixel lado={2} />;
   else if (personaje === 'dino') mascota = <TRexPixel lado={2} />;

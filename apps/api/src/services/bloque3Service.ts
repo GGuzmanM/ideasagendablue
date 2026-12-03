@@ -36,13 +36,24 @@ async function etiquetaProfesional(profesionalId?: string | null): Promise<strin
 // ─────────────────────────────────────────────────────────────────────────────
 // 1.11 / 1.12 · Procedimientos
 // ─────────────────────────────────────────────────────────────────────────────
-const TIPOS_PROCEDIMIENTO = ['matricectomia', 'laser', 'curacion', 'debridacion', 'onicotomia', 'quiropodia', 'infiltracion', 'otro'] as const;
+// 03-dic-2026 (pedido del médico auditor): se agregan «retiro de lateral» y «retiro de lámina ungueal». En esta lista van los
+// procedimientos AUDITADOS que requieren consentimiento informado.
+// 04-dic-2026: la lista que definieron los doctores → matricectomía, retiro de lateral, retiro de uña, cauterización de VPH,
+// ortonixia, extracción de núcleo, infiltración de heloma dorsal y otros. El resto queda RETIRADO (abajo).
+export const TIPOS_PROCEDIMIENTO = [
+  'matricectomia', 'retiro_lateral', 'retiro_lamina', 'cauterizacion_vph', 'ortonixia', 'extraccion_nucleo', 'infiltracion_heloma', 'otro',
+  'laser', 'curacion', 'debridacion', 'onicotomia', 'quiropodia', 'infiltracion',
+] as const;
 /**
  * Tipos RETIRADOS: ya no se pueden registrar, pero los que están guardados siguen valiendo (se ven, se editan y se quitan).
- * 25-nov-2026 · quiropodia: los doctores indicaron que es profilaxis, no un procedimiento. La pantalla tampoco la ofrece
- * (`TIPOS_PROCEDIMIENTO_RETIRADOS` en apps/web/src/api/historiaClinica.ts): si se cambia una lista, cambiar la otra.
+ * 25-nov-2026 · quiropodia: los doctores indicaron que es profilaxis, no un procedimiento.
+ * 03-dic-2026 · láser, onicotomía y debridación: el médico auditor pidió quitarlos (no son de los auditados con consentimiento).
+ * 04-dic-2026 · curación e infiltración (la genérica): no están en la lista de los doctores. La infiltración que queda es
+ * «infiltracion_heloma», con clave propia para no cambiarle el nombre a las infiltraciones ya registradas.
+ * La pantalla tampoco los ofrece (`TIPOS_PROCEDIMIENTO_RETIRADOS` en apps/web/src/api/historiaClinica.ts): si se cambia una
+ * lista, cambiar la otra (lo comprueba el test `procedimientos-lista`).
  */
-export const TIPOS_PROCEDIMIENTO_RETIRADOS: readonly string[] = ['quiropodia'];
+export const TIPOS_PROCEDIMIENTO_RETIRADOS: readonly string[] = ['quiropodia', 'laser', 'onicotomia', 'debridacion', 'curacion', 'infiltracion'];
 const PIES = ['izquierdo', 'derecho', 'ambos'] as const;
 
 export interface CamposProcedimiento {
@@ -159,8 +170,10 @@ export async function eliminarProcedimiento(p: Ctx & { procedimientoId: string }
   return getAtencionCompleta(row.atencion.id);
 }
 
-function etiquetaTipoProcedimiento(tipo: string): string {
+export function etiquetaTipoProcedimiento(tipo: string): string {
   const map: Record<string, string> = {
+    retiro_lateral: 'Retiro de lateral', retiro_lamina: 'Retiro de uña', cauterizacion_vph: 'Cauterización de VPH', ortonixia: 'Ortonixia',
+    extraccion_nucleo: 'Extracción de núcleo', infiltracion_heloma: 'Infiltración de heloma dorsal',
     matricectomia: 'Matricectomía', laser: 'Láser', curacion: 'Curación', debridacion: 'Debridación',
     onicotomia: 'Onicotomía', quiropodia: 'Quiropodia', infiltracion: 'Infiltración', otro: 'Procedimiento',
     fisioterapia: 'Fisioterapia', // 25-nov-2026: solo lo crea services/tratamientoFisio.ts (no está en TIPOS_PROCEDIMIENTO)

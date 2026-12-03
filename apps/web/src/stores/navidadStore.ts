@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useAuthStore } from './authStore';
 
-export type PersonajeNavidad = 'stitch' | 'dino' | 'capibara' | 'harry' | 'bob' | 'crash' | 'arbol';
+export type PersonajeNavidad = 'stitch' | 'dino' | 'capibara' | 'harry' | 'bob' | 'crash' | 'mapache' | 'squirtle' | 'arbol';
 
 interface NavidadState {
   activo: boolean;

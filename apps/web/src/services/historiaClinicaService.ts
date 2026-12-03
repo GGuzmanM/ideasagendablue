@@ -903,7 +903,8 @@ export function useProcedimientos(atencion: AtencionCompleta | null, puedeRegist
         ? { longitudOnda: laserLongitud || undefined, energia: laserEnergia || undefined, disparos: laserDisparos || undefined }
         : null;
       return historiaClinicaApi.agregarProcedimiento(atencionId!, {
-        tipo: tipo as TipoProcedimiento, pie: pie || null, ubicacion: ubicacion.trim() || null, detalle: detalle.trim() || null,
+        // 04-dic-2026: el formulario ya no pide «Lado»; el pie va escrito en la ubicación (la columna `pie` no se usa en registros nuevos).
+        tipo: tipo as TipoProcedimiento, pie: null, ubicacion: ubicacion.trim() || null, detalle: detalle.trim() || null,
         anestesia: anestesia.trim() || null, parametros, paquetePacienteId: esLaser && paqueteId ? paqueteId : null,
         sesionNumero: sesionNumero ? Number(sesionNumero) : null,
       });

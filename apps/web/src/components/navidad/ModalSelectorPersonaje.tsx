@@ -10,6 +10,8 @@ import {
   HarryPixel,
   BobPixel,
   CrashPixel,
+  MapachePixel,
+  SquirtlePixel,
   PixelesArbol,
   ARBOL,
   personajePredeterminado,
@@ -93,6 +95,22 @@ const OPCIONES: OpcionPersonaje[] = [
       const e = (email ?? '').toLowerCase();
       return e.startsWith('ga.mancilla') || e.startsWith('gamancilla') || rol === 'admin';
     },
+  },
+  {
+    id: 'mapache',
+    nombre: 'Mapache Real',
+    subtitulo: 'Rey tierno con su fresita gigante',
+    descripcion: 'Corona dorada con joyas, antifaz gris y una jugosa fresa abrazada.',
+    render: (lado) => <MapachePixel lado={lado} />,
+    esRecomendado: () => false,
+  },
+  {
+    id: 'squirtle',
+    nombre: 'Escuero',
+    subtitulo: 'Actitud cool con lentes en punta',
+    descripcion: 'Estilo clásico con caparazón brillante y gafas negras bien anchas.',
+    render: (lado) => <SquirtlePixel lado={lado} />,
+    esRecomendado: () => false,
   },
   {
     id: 'arbol',

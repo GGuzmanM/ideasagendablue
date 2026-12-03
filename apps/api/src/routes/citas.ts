@@ -25,7 +25,7 @@ import { familiaresDePacientes } from '../services/familiaresPaciente';
 import { programarRecordatoriosDeCita, cancelarRecordatoriosDeCita, reprogramarRecordatorioDeCita, forzarEnvioRecordatorioAhora } from '../services/recordatorioService';
 // Historia clínica: la agenda solo CONSULTA (guard de cancelar/no_show/eliminar) y sincroniza la
 // fecha de la atención al mover (acción reservada a coordinación/admin). Nunca escribe contenido clínico.
-import { assertSinAtencionClinica, sincronizarFechaAtencion, atencionSigueAProfesional } from '../services/historiaClinicaService';
+import { assertSinAtencionClinica, sincronizarFechaAtencion, atencionSigueAProfesional, puedeAccederPaciente } from '../services/historiaClinicaService';
 import { pendientesPorCitas } from '../services/consentimientoService';
 import { sincronizarVideosDeCita, cancelarVideosDeCita } from '../services/videoEnvioService';
 import { consumirTokenAccion } from '../services/tokenAccionCita';
@@ -431,6 +431,9 @@ router.get('/', requireAuth, async (req, res) => {
     where.sedeId = sedeId;
   } else if (todas === '1' && puedeTodasSedesVisor(req)) {
     // 23-oct-2026: «Todas las sedes» del Visor de Pacientes (administración y auditor de médicos): sin filtro de sede.
+  } else if (pacienteId && req.user && !puedeTodasLasSedes(req.user) && req.user.permisos?.includes('hc.ver') && (await puedeAccederPaciente(req.user, pacienteId))) {
+    // 03-dic-2026: las citas de UN paciente, para quien puede abrir su historia clínica (p. ej. un médico): de todas las sedes,
+    // igual que sus atenciones. La agenda de una sede ajena sigue cerrada: esto solo vale pidiendo un paciente concreto.
   } else if (req.user && !puedeTodasLasSedes(req.user)) {
     where.sedeId = { in: req.user.sedes };
   }

@@ -276,11 +276,26 @@ packages/shared/     ← tipos TypeScript compartidos
   `parametros.patologias = {incluir: [{codigo, descripcion}], excluir: [codigos]}`, también repetido por fila; el PUT recibe códigos y toma
   la descripción del catálogo CIE-10 (inexistente → 400); regla en `diagnosticosDeLaHoja` / `patologiasEnHoja` (pantalla). El tipo `fisioterapia` NO está en el formulario general de procedimientos (`TIPOS_PROCEDIMIENTO_FORMULARIO`), que en fisio
   queda plegado («Otro procedimiento»). Tests: `tratamiento-fisio`. OJO: no existe un rol «Fisioterapeuta»; se crea en Administración › Roles.
-- **Quiropodia retirada de los procedimientos (25-nov-2026)**: los doctores indicaron que es profilaxis, no un procedimiento. Ya no se
-  ofrece en «Registrar procedimiento», ni en las plantillas, ni la sugiere el dictado, y el API rechaza registrarla (400
-  `PROCEDIMIENTO_TIPO_RETIRADO`). Lo ya guardado se sigue viendo y se puede quitar: el tipo sigue en `TIPO_PROCEDIMIENTO_LABEL`.
-  Lista en dos sitios (`TIPOS_PROCEDIMIENTO_RETIRADOS` en `bloque3Service.ts` y en `web/src/api/historiaClinica.ts`). Sin migración.
-  NO es el servicio «Quiropodia» de la agenda (ese se activa o desactiva en Administración › Servicios).
+- **Lista de procedimientos de la historia (25-nov, 03-dic y 04-dic-2026, pedidos de los doctores)**: se ofrecen, en este orden,
+  Matricectomía, Retiro de lateral (`retiro_lateral`), Retiro de uña (`retiro_lamina`; nació como «Retiro de lámina ungueal»), Cauterización de
+  VPH (`cauterizacion_vph`), Ortonixia, Extracción de núcleo (`extraccion_nucleo`), Infiltración de heloma dorsal (`infiltracion_heloma`) y
+  Otros. RETIRADOS (no se ofrecen, ni en plantillas ni en el dictado, y el API rechaza registrarlos con 400 `PROCEDIMIENTO_TIPO_RETIRADO`):
+  quiropodia, láser, onicotomía, debridación, curación e infiltración (la genérica; la nueva tiene clave propia para no renombrar las ya
+  guardadas). Lo ya guardado se sigue viendo y se puede quitar. Lista en dos sitios: `TIPOS_PROCEDIMIENTO` / `TIPOS_PROCEDIMIENTO_RETIRADOS` en
+  `bloque3Service.ts` y `web/src/api/tiposProcedimiento.ts` (archivo sin dependencias; el test `procedimientos-lista` comprueba que sigan
+  iguales). Sin migración: los tipos nuevos NO traen plantilla de consentimiento (se crea en Plantillas). NO es el servicio «Quiropodia».
+  **Sin «Lado» (04-dic-2026)**: «Registrar procedimiento» ya no pide el pie (un solo registro: Tipo + Ubicación, y el pie se escribe ahí);
+  la columna `procedimientos_atencion.pie` sigue en la base, los registros nuevos la mandan en null y los viejos la siguen mostrando.
+- **Excel del Visor: «Foto del consentimiento» (04-dic-2026)**: columna en las hojas Atenciones y Procedimientos e indicador en Resumen
+  (`fotoConsentimiento` / `fotoDe` en `visorExcelService.ts`): «Sí» = algún consentimiento vigente de la visita con `archivoRuta` (foto del
+  formato en papel); «No (firmado en tablet)» = hay consentimiento pero sin foto; «No» = ninguno. Cuenta los de la atención y los firmados
+  desde la agenda antes de abrirla (solo llevan `citaId`); en un bloque combinado, los de cualquiera de sus dos citas.
+- **Leer la historia desde otra sede (03-dic-2026)**: la historia es UNA por paciente. Las rutas de LECTURA de sus piezas (receta y su PDF,
+  fotos, imágenes del podograma, consentimientos, constancias, resumen, anteriores) usaban `assertSede` y un médico de otra sede abría la
+  historia pero la receta le respondía «No tienes acceso a esa sede». Ahora usan `hc.assertLecturaClinica(req, {sedeId, pacienteId})`: pasa
+  quien tiene la sede o puede abrir la historia del paciente (`assertAccesoPaciente`: médicos siempre; otros, si el paciente tiene cita viva en
+  su sede). `GET /citas?pacienteId=` sin `sedeId` tampoco se limita por sede para quien tiene `hc.ver` y acceso a ese paciente. ESCRIBIR no
+  cambió (`assertSede` + solo sus atenciones) y la agenda / Visor de otra sede sigue cerrada para el médico común. Tests: `procedimientos-lista`.
 - **Hallazgos por capa (26-nov-2026)**: `capa: 'musculos'` (sin valor = piel) y `estructuras` (músculos / huesos que tocó el pincel, máx. 8;
   solo en músculos). La clave de un hallazgo es capa + zona + tipo y lo de una capa no se dibuja en la otra. A BodyParts3D le faltan el recto
   del abdomen, el dorsal ancho, el masetero y los músculos de la cara.

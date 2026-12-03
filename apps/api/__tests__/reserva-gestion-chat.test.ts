@@ -2,10 +2,17 @@
  * Cancelar y reprogramar desde las APIs del chat (11-nov-2026; reglas del equipo del chat desde el 16-nov-2026). La Agenda
  * (PATCH /citas/:id/estado y /mover) está simulada: se comprueba qué se le pide y qué se rechaza antes de llegar a ella.
  */
-/** Día HÁBIL (lunes a viernes) a partir de `n` días desde hoy: reprogramar a fin de semana tiene su propia regla. */
+/**
+ * ¿Sábado, domingo o FERIADO? Esos días tienen su propia regla (pago previo). Se pregunta con la misma función del sistema:
+ * antes la prueba solo saltaba sábados y domingos y fallaba cuando el «día hábil siguiente» caía en feriado (p. ej. el 8 de
+ * diciembre), sin que nada estuviera roto (03-dic-2026).
+ */
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const noHabil = (fecha: string): boolean => require('../src/services/reservaWeb/woocommerce').exigePagoPrevio(fecha);
+/** Día HÁBIL (lunes a viernes, no feriado) a partir de `n` días desde hoy. */
 function diaHabil(n: number): string {
   const d = new Date(Date.now() + n * 86_400_000);
-  while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+  while (noHabil(d.toISOString().slice(0, 10))) d.setUTCDate(d.getUTCDate() + 1);
   return d.toISOString().slice(0, 10);
 }
 function proximo(diaSemana: number): string {
@@ -16,7 +23,7 @@ const manana = diaHabil(2);
 /** El día hábil siguiente a `manana`. */
 const pasado = (() => {
   const d = new Date(`${manana}T12:00:00Z`);
-  do d.setUTCDate(d.getUTCDate() + 1); while (d.getUTCDay() === 0 || d.getUTCDay() === 6);
+  do d.setUTCDate(d.getUTCDate() + 1); while (noHabil(d.toISOString().slice(0, 10)));
   return d.toISOString().slice(0, 10);
 })();
 const hoyLima = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date());

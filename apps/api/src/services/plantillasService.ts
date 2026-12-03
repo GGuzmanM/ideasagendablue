@@ -17,7 +17,11 @@ export const TIPOS_PLANTILLA: TipoPlantilla[] = ['nota', 'autotexto', 'consentim
 const CAMPOS_NOTA = ['subjetivo', 'objetivo', 'apreciacion', 'plan'] as const;
 const RE_ATAJO = /^[.\/#][a-z0-9_-]{1,20}$/;
 /** Procedimientos que pueden tener su propio consentimiento (mismos slugs que el bloque 3). */
-const TIPOS_PROCEDIMIENTO = ['matricectomia', 'laser', 'curacion', 'debridacion', 'onicotomia', 'quiropodia', 'infiltracion', 'otro'] as const;
+// Los mismos de bloque3Service (allí se explica cuáles están retirados; una plantilla vieja de un retirado se sigue pudiendo editar).
+const TIPOS_PROCEDIMIENTO = [
+  'matricectomia', 'retiro_lateral', 'retiro_lamina', 'cauterizacion_vph', 'ortonixia', 'extraccion_nucleo', 'infiltracion_heloma', 'otro',
+  'laser', 'curacion', 'debridacion', 'onicotomia', 'quiropodia', 'infiltracion',
+] as const;
 /** Un consentimiento corto no informa de nada; el tope es el mismo que acepta la ruta al firmar. */
 const MIN_CONSENTIMIENTO = 120;
 const MAX_CONSENTIMIENTO = 20000;

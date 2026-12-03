@@ -15,7 +15,7 @@
 import { Prisma, PrismaClient, TipoNota, TipoDiagnostico, TipoAntecedente, SeveridadAlergia } from '@prisma/client';
 import { prisma } from '../db';
 import { AppError } from '../middleware/errorHandler';
-import { AuthPayload, puedeTodasLasSedes } from '../middleware/auth';
+import { AuthPayload, puedeTodasLasSedes, sedeAutorizada } from '../middleware/auth';
 import { auditEnTx, registrarAudit } from './audit';
 import { esFichaAdicional } from '../utils/fichaAdicional';
 import { esRolMedico } from '../utils/rolesMedico';
@@ -59,6 +59,28 @@ export async function assertAccesoPaciente(user: AuthPayload, pacienteId: string
     if (ok) return;
   }
   throw new AppError('No tienes acceso a la historia clínica de este paciente', 403, 'SEDE_NO_AUTORIZADA');
+}
+
+/** Lo mismo, sin lanzar: ¿este usuario puede abrir la historia de este paciente? */
+export async function puedeAccederPaciente(user: AuthPayload, pacienteId: string): Promise<boolean> {
+  try { await assertAccesoPaciente(user, pacienteId); return true; } catch { return false; }
+}
+
+/**
+ * LECTURA de una PIEZA de la historia (receta, foto, imagen del podograma, consentimiento, constancia, resumen…) que se
+ * registró en `sedeId`. La historia es UNA por paciente: quien puede abrirla (`assertAccesoPaciente`) lee todas sus piezas,
+ * también las de otra sede. Antes estas rutas pedían la sede del usuario (`assertSede`) y un médico de Paz Soldán abría la
+ * historia de un paciente que venía de Lince pero su última receta le respondía «No tienes acceso a esa sede» (03-dic-2026).
+ * ESCRIBIR no cambia: sigue pidiendo la propia sede (`assertSede`) y, al médico, que la atención sea de su cita.
+ */
+export async function assertLecturaClinica(
+  req: { user?: AuthPayload; apiKey?: unknown },
+  o: { sedeId: string | null | undefined; pacienteId: string },
+): Promise<void> {
+  if (req.apiKey) return;
+  if (!req.user) throw new AppError('No autenticado', 401, 'UNAUTHORIZED');
+  if (!o.sedeId || sedeAutorizada(req.user, o.sedeId)) return;
+  await assertAccesoPaciente(req.user, o.pacienteId);
 }
 
 // ─── Atención cerrada = solo lectura ──────────────────────────────────────────

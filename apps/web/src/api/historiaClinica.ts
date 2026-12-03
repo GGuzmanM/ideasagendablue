@@ -133,8 +133,9 @@ export interface AtencionCompleta extends AtencionClinica {
 }
 
 // ─── Bloque 3 · procedimientos, escalas y podograma ──────────────────────────
-// 'fisioterapia' (25-nov-2026) = un tratamiento marcado en la hoja de Fisioterapia: lo crea su propia pantalla, no el formulario general.
-export type TipoProcedimiento = 'matricectomia' | 'laser' | 'curacion' | 'debridacion' | 'onicotomia' | 'quiropodia' | 'infiltracion' | 'otro' | 'fisioterapia';
+// Los tipos de procedimiento viven en un archivo sin dependencias (lo importa también un test de la API).
+export * from './tiposProcedimiento';
+import type { TipoProcedimiento } from './tiposProcedimiento';
 export type TipoEscala = 'eva' | 'wagner' | 'texas' | 'iwgdf' | 'monofilamento' | 'termometria' | 'ulcera' | 'itb' | 'osi' | 'manchester' | 'examen';
 export type Pie = 'izquierdo' | 'derecho' | 'ambos';
 export type PiePodograma = 'izquierdo' | 'derecho';
@@ -143,19 +144,6 @@ export type VistaSilueta = 'plantar' | 'dorsal';
 export const VISTA_SILUETA_LABEL: Record<VistaSilueta, string> = { plantar: 'Planta', dorsal: 'Dorso' };
 export type TipoLesion = 'hiperqueratosis' | 'heloma' | 'onicocriptosis' | 'ulcera' | 'fisura' | 'micosis' | 'ampolla' | 'verruga' | 'dolor' | 'inflamacion' | 'cirugia' | 'riesgo' | 'otro';
 
-export const TIPO_PROCEDIMIENTO_LABEL: Record<TipoProcedimiento, string> = {
-  matricectomia: 'Matricectomía', laser: 'Láser', curacion: 'Curación', debridacion: 'Debridación',
-  onicotomia: 'Onicotomía', quiropodia: 'Quiropodia', infiltracion: 'Infiltración', otro: 'Otro', fisioterapia: 'Fisioterapia',
-};
-/**
- * Tipos RETIRADOS: ya no se ofrecen para registrar ni para plantillas, pero lo guardado conserva su nombre (por eso siguen en
- * `TIPO_PROCEDIMIENTO_LABEL`). 25-nov-2026 · quiropodia: los doctores indicaron que es profilaxis, no un procedimiento.
- * El servidor rechaza registrarlos (`TIPOS_PROCEDIMIENTO_RETIRADOS` en bloque3Service.ts): si se cambia una lista, cambiar la otra.
- */
-export const TIPOS_PROCEDIMIENTO_RETIRADOS: readonly TipoProcedimiento[] = ['quiropodia'];
-/** Los tipos que ofrece el formulario «Registrar procedimiento» (sin los retirados ni los tratamientos de fisio, que tienen su lista). */
-export const TIPOS_PROCEDIMIENTO_FORMULARIO = (Object.keys(TIPO_PROCEDIMIENTO_LABEL) as TipoProcedimiento[])
-  .filter((t) => t !== 'fisioterapia' && !TIPOS_PROCEDIMIENTO_RETIRADOS.includes(t));
 // Nombre claro primero, la sigla después: quien no la conoce igual entiende qué mide.
 export const TIPO_ESCALA_LABEL: Record<TipoEscala, string> = {
   eva: 'Dolor del 0 al 10 (EVA)', wagner: 'Úlcera: grado Wagner', texas: 'Úlcera: clasificación Texas', iwgdf: 'Riesgo de pie diabético (IWGDF)',

@@ -963,19 +963,16 @@ function PanelProcedimientos({ h, a, v2 = false, sinFisio = false }: { h: H; a: 
       {h.puedeRegistrar && !p.cerrada && (
         <section className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5">
           <h4 className="text-sm font-semibold text-on-surface mb-3">Registrar procedimiento</h4>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {/* 04-dic-2026: sin el desplegable «Lado» (pedido de los doctores: un solo registro). El pie se escribe en la ubicación.
+              La columna `pie` sigue en la base y los procedimientos viejos que la tienen la siguen mostrando arriba. */}
+          <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-3">
             <div><label className={LBL}>Tipo</label>
-              <select value={p.tipo} onChange={(e) => p.setTipo(e.target.value as TipoProcedimiento | '')} className={INPUT}>
+              <select value={p.tipo} onChange={(e) => p.setTipo(e.target.value as TipoProcedimiento | '')} className={INPUT} data-testid="procedimiento-tipo">
                 <option value="">Selecciona…</option>
                 {TIPOS_PROCEDIMIENTO_FORMULARIO.map((t) => <option key={t} value={t}>{TIPO_PROCEDIMIENTO_LABEL[t]}</option>)}
               </select>
             </div>
-            <div><label className={LBL}>Lado</label>
-              <select value={p.pie} onChange={(e) => p.setPie(e.target.value as never)} className={INPUT}>
-                <option value="">—</option><option value="izquierdo">Izquierdo</option><option value="derecho">Derecho</option><option value="ambos">Ambos</option>
-              </select>
-            </div>
-            <div><label className={LBL}>Ubicación</label><input value={p.ubicacion} onChange={(e) => p.setUbicacion(e.target.value)} maxLength={200} placeholder="Ej. 1er ortejo, borde lateral" className={INPUT} /></div>
+            <div><label className={LBL}>Ubicación</label><input value={p.ubicacion} onChange={(e) => p.setUbicacion(e.target.value)} maxLength={200} placeholder="Ej. 1er dedo del pie derecho, borde lateral" className={INPUT} data-testid="procedimiento-ubicacion" /></div>
           </div>
           {!v2 && <>
           <div className="mt-3"><TextareaDictado label="Detalle" campo="detalle-proc" valor={p.detalle} setValor={p.setDetalle} dictado={dictadoProc} rows={2} maxLength={2000} placeholder="Descripción del procedimiento" resaltar={h.consulta.activo && h.consulta.seccion === 'procedimiento'} labelClass={LBL} inputClass={INPUT} /></div>

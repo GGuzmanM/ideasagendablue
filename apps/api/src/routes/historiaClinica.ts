@@ -214,16 +214,16 @@ router.get('/atenciones/:id', ...verHc, async (req, res) => {
 
 // GET /historia-clinica/atencion/por-cita/:citaId/resumen — liviano, SIN auditar (modal de cita)
 router.get('/atencion/por-cita/:citaId/resumen', ...verHc, async (req, res) => {
-  const cita = await prisma.cita.findFirst({ where: { id: req.params.citaId, deletedAt: null }, select: { sedeId: true } });
+  const cita = await prisma.cita.findFirst({ where: { id: req.params.citaId, deletedAt: null }, select: { sedeId: true, pacienteId: true } });
   if (!cita) throw new AppError('Cita no encontrada', 404);
-  assertSede(req, cita.sedeId);
+  await hc.assertLecturaClinica(req, cita);
   res.json(await hc.resumenAtencionPorCita(req.params.citaId));
 });
 
 // GET /historia-clinica/atenciones/:id/anteriores — dx y nota previos ("copiar anterior" / "traer última nota")
 router.get('/atenciones/:id/anteriores', ...verHc, async (req, res) => {
   const { sedeId, pacienteId } = await sedeDeAtencion(req.params.id);
-  assertSede(req, sedeId);
+  await hc.assertLecturaClinica(req, { sedeId, pacienteId });
   const [diagnosticos, nota] = await Promise.all([hc.diagnosticosAnteriores(req.params.id), hc.notaAnterior(req.params.id)]);
   if (nota) await hc.auditarLecturaHC({ ...ctx(req), pacienteId, origen: 'anteriores', atencionId: req.params.id, sedeId });
   res.json({ diagnosticos, nota });
@@ -233,7 +233,7 @@ router.get('/atenciones/:id/anteriores', ...verHc, async (req, res) => {
 router.get('/notas/:id/versiones', ...anular, async (req, res) => {
   const n = await prisma.notaEvolucion.findUnique({ where: { id: req.params.id }, select: { atencion: { select: { id: true, sedeId: true, pacienteId: true } } } });
   if (!n) throw new AppError('Nota no encontrada', 404);
-  assertSede(req, n.atencion.sedeId);
+  await hc.assertLecturaClinica(req, n.atencion);
   await hc.auditarLecturaHC({ ...ctx(req), pacienteId: n.atencion.pacienteId, origen: 'versiones', atencionId: n.atencion.id, sedeId: n.atencion.sedeId });
   res.json(await hc.versionesDeNota(req.params.id));
 });
@@ -384,7 +384,7 @@ router.get('/pacientes/:pacienteId/consentimientos', ...verHc, async (req, res) 
 router.get('/atenciones/:id/resumen-paciente.pdf', ...verHc, async (req, res) => {
   const id = uuid.parse(req.params.id);
   const { resumen: r, at } = await resumen.resumenDeAtencion(id);
-  assertSede(req, at.sedeId);
+  await hc.assertLecturaClinica(req, at);
   await hc.auditarLecturaHC({ ...ctx(req), pacienteId: at.pacienteId, origen: 'resumen_paciente', atencionId: at.id, sedeId: at.sedeId });
   const doc = nuevoPdf('Resumen de tu atención');
   res.setHeader('Content-Type', 'application/pdf');
@@ -399,7 +399,7 @@ router.get('/atenciones/:id/resumen-paciente.pdf', ...verHc, async (req, res) =>
 router.get('/atenciones/:id/resumen-paciente', ...verHc, async (req, res) => {
   const id = uuid.parse(req.params.id);
   const { resumen: r, at } = await resumen.resumenDeAtencion(id);
-  assertSede(req, at.sedeId);
+  await hc.assertLecturaClinica(req, at);
   res.json({
     resumen: r,
     correo: at.paciente.email ?? null,
@@ -418,7 +418,7 @@ router.post('/atenciones/:id/resumen-paciente/enviar', ...registrar, async (req,
 
 router.get('/consentimientos/:id/pdf', ...verHc, async (req, res) => {
   const c = await cs.consentimientoParaPdf(uuid.parse(req.params.id));
-  assertSede(req, c.sedeId);
+  await hc.assertLecturaClinica(req, c);
   await hc.auditarLecturaHC({ ...ctx(req), pacienteId: c.pacienteId, origen: 'consentimiento', atencionId: c.atencionId ?? undefined, sedeId: c.sedeId });
   const doc = nuevoPdf(`Consentimiento informado ${String(c.numero).padStart(5, '0')}`);
   res.setHeader('Content-Type', 'application/pdf');
@@ -466,7 +466,7 @@ router.post('/atenciones/:id/constancias', ...registrar, async (req, res) => {
 });
 router.get('/constancias/:id/pdf', ...verHc, async (req, res) => {
   const meta = await cons.metaConstancia(req.params.id);
-  assertSede(req, meta.sedeId);
+  await hc.assertLecturaClinica(req, meta);
   await hc.auditarLecturaHC({ ...ctx(req), pacienteId: meta.pacienteId, origen: 'constancia', atencionId: meta.atencionId, sedeId: meta.sedeId });
   const c = await cons.constanciaParaPdf(req.params.id);
   const qr = await qrPng(urlVerificacionReceta(c.codigoVerificacion)).catch(() => null);
@@ -695,7 +695,7 @@ router.post(
 );
 router.get('/consentimientos/:id/archivo', ...verHc, async (req, res) => {
   const c = await v2.archivoConsentimiento(uuid.parse(req.params.id));
-  assertSede(req, c.sedeId);
+  await hc.assertLecturaClinica(req, c);
   await hc.auditarLecturaHC({ ...ctx(req), pacienteId: c.pacienteId, origen: 'consentimiento', atencionId: c.atencionId ?? undefined, sedeId: c.sedeId });
   res.setHeader('Cache-Control', 'private, no-store');
   res.type(c.mime);
@@ -708,7 +708,7 @@ router.get('/consentimientos/:id/archivo', ...verHc, async (req, res) => {
 // legal como en notas/dx). Todo cuelga de la atención → assertSede por su sede.
 const pieOpc = z.enum(['izquierdo', 'derecho', 'ambos']).nullable().optional();
 const procedimientoSchema = z.object({
-  tipo: z.enum(['matricectomia', 'laser', 'curacion', 'debridacion', 'onicotomia', 'quiropodia', 'infiltracion', 'otro']),
+  tipo: z.enum(b3.TIPOS_PROCEDIMIENTO), // los retirados los rechaza el servicio al registrar (los ya guardados se siguen editando)
   nombre: z.string().trim().max(200).optional(),
   pie: pieOpc,
   ubicacion: texto(200),
@@ -940,7 +940,7 @@ router.post(
 
 router.get('/podograma/imagenes/:id', ...verHc, async (req, res) => {
   const img = await b3.archivoImagenPodograma(req.params.id);
-  assertSede(req, img.atencion.sedeId);
+  await hc.assertLecturaClinica(req, img.atencion);
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Disposition', `inline; filename="${img.nombreArchivo.replace(/[^\w.\-]+/g, '_')}"`);
   res.type(img.mime);
@@ -1068,7 +1068,7 @@ router.post(
 
 router.get('/fotos/:id', ...verHc, async (req, res) => {
   const f = await b3.archivoFotoClinica(req.params.id);
-  assertSede(req, f.atencion.sedeId);
+  await hc.assertLecturaClinica(req, f.atencion);
   res.setHeader('Cache-Control', 'private, no-store');
   res.type(f.mime);
   res.send(f.datos);

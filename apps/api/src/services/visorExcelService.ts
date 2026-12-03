@@ -2,6 +2,7 @@
 // registró en su atención clínica — médico que atendió, diagnósticos, procedimientos y recetas — para administración y el
 // auditor de médicos. Tres hojas: Resumen (totales por sede y por médico), Atenciones (una fila por cita) y Procedimientos
 // (una fila por procedimiento: qué, pie y ubicación). Con «solo con procedimiento» quedan únicamente las visitas cuya atención tiene alguno.
+// 04-dic-2026: columna «Foto del consentimiento» (pedido de los doctores): si a la atención se le subió la foto del formato en papel.
 import ExcelJS from 'exceljs';
 import { prisma } from '../db';
 import { fechaAStr } from '../utils/fechaLima';
@@ -66,6 +67,8 @@ async function cargarVisitas(o: OpcionesExcelVisor) {
           diagnosticos: { where: { deletedAt: null }, orderBy: [{ principal: 'desc' }, { creadoEn: 'asc' }], select: { cie10Codigo: true, principal: true, cie10: { select: { descripcion: true } } } },
           procedimientos: { where: { deletedAt: null }, orderBy: { creadoEn: 'asc' }, select: { nombre: true, tipo: true, pie: true, ubicacion: true, sesionNumero: true, sesionesTotales: true } },
           recetas: { where: { estado: { not: 'anulada' } }, select: { tipoDocumento: true, items: { orderBy: { orden: 'asc' }, select: { nombre: true, dosis: true, frecuencia: true, duracion: true } } } },
+          // Consentimientos vigentes (no revocados). `archivoRuta` = se subió la FOTO del formato en papel; sin ella, se firmó en la tablet.
+          consentimientos: { where: { estado: 'firmado' }, select: { archivoRuta: true } },
         },
       },
     },
@@ -95,6 +98,14 @@ const textoProcedimiento = (p: Atencion['procedimientos'][number]) => {
   const sesion = p.sesionNumero ? ` · sesión ${p.sesionNumero}${p.sesionesTotales ? `/${p.sesionesTotales}` : ''}` : '';
   return `${p.nombre}${donde ? ` (${donde})` : ''}${sesion}`;
 };
+/**
+ * «Foto del consentimiento» de una atención: «Sí» si se subió la foto del formato en papel; «No (firmado en tablet)» si hay
+ * consentimiento pero firmado en pantalla, sin foto; «No» si no hay ninguno. Los revocados no cuentan (no llegan aquí).
+ */
+export function fotoConsentimiento(consentimientos: { archivoRuta: string | null }[] | null | undefined): 'Sí' | 'No (firmado en tablet)' | 'No' {
+  if (!consentimientos?.length) return 'No';
+  return consentimientos.some((c) => !!c.archivoRuta) ? 'Sí' : 'No (firmado en tablet)';
+}
 const textoItem = (i: { nombre: string; dosis: string | null; frecuencia: string | null; duracion: string | null }) =>
   [i.nombre, i.dosis, i.frecuencia, i.duracion].filter((x) => x && x.trim()).join(' · ');
 
@@ -140,8 +151,27 @@ function tabla<T>(ws: ExcelJS.Worksheet, filaCab: number, cols: Col<T>[], datos:
 
 // ── Libro ───────────────────────────────────────────────────────────────────────
 export async function generarExcelVisor(o: OpcionesExcelVisor) {
-  const filas = armarFilas(await cargarVisitas(o), o.soloConProcedimiento);
+  const visitas = await cargarVisitas(o);
+  const filas = armarFilas(visitas, o.soloConProcedimiento);
   const propias = filas.filter((f) => f.at && !f.compartida); // cada atención una sola vez (para conteos y procedimientos)
+
+  // Consentimientos de la visita: los de su atención y los firmados desde la agenda ANTES de abrirla (esos solo llevan la
+  // cita). En un bloque combinado valen los de cualquiera de sus dos citas. De a 5000 ids para no pasar el tope de Postgres.
+  const sueltos: { citaId: string | null; archivoRuta: string | null }[] = [];
+  const idsCita = visitas.map((v) => v.id);
+  for (let i = 0; i < idsCita.length; i += 5000) {
+    sueltos.push(...await prisma.consentimientoInformado.findMany({
+      where: { estado: 'firmado', atencionId: null, citaId: { in: idsCita.slice(i, i + 5000) } },
+      select: { citaId: true, archivoRuta: true },
+    }));
+  }
+  const grupoDeCita = new Map(visitas.map((v) => [v.id, v.slotGrupoId ?? v.id]));
+  const sueltosPorGrupo = new Map<string, { archivoRuta: string | null }[]>();
+  for (const c of sueltos) {
+    const g = c.citaId ? grupoDeCita.get(c.citaId) : undefined;
+    if (g) sueltosPorGrupo.set(g, [...(sueltosPorGrupo.get(g) ?? []), c]);
+  }
+  const fotoDe = (f: Fila) => fotoConsentimiento([...(f.at?.consentimientos ?? []), ...(sueltosPorGrupo.get(f.v.slotGrupoId ?? f.v.id) ?? [])]);
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Limablue Agenda';
@@ -162,6 +192,7 @@ export async function generarExcelVisor(o: OpcionesExcelVisor) {
     ['Procedimientos registrados', propias.reduce((s, f) => s + f.at!.procedimientos.length, 0)],
     ['Atenciones con receta médica', propias.filter((f) => f.at!.recetas.some((r) => r.tipoDocumento === 'RECETA_MEDICA')).length],
     ['Atenciones con indicaciones', propias.filter((f) => f.at!.recetas.some((r) => r.tipoDocumento !== 'RECETA_MEDICA')).length],
+    ['Atenciones con foto del consentimiento', propias.filter((f) => fotoDe(f) === 'Sí').length],
   ];
   indicadores.forEach(([k, n], i) => {
     const r = rs.getRow(4 + i);
@@ -231,6 +262,7 @@ export async function generarExcelVisor(o: OpcionesExcelVisor) {
     { t: 'Diagnósticos (CIE-10)', w: 40, v: (f) => (f.compartida || !f.at ? '' : f.at.diagnosticos.map((d) => `${d.cie10Codigo} ${d.cie10.descripcion}${d.principal ? ' (principal)' : ''}`).join('\n')), wrap: true },
     { t: 'N.º proced.', w: 8, v: (f) => (f.compartida || !f.at ? 0 : f.at.procedimientos.length), centro: true },
     { t: 'Procedimientos', w: 44, v: (f) => (f.compartida ? 'Registrados en la cita principal del bloque' : (f.at?.procedimientos ?? []).map(textoProcedimiento).join('\n')), wrap: true },
+    { t: 'Foto del consentimiento', w: 14, v: (f) => (f.compartida ? 'Ver cita principal del bloque' : fotoDe(f)), centro: true, wrap: true },
     { t: 'Recetas médicas', w: 9, v: (f) => (f.compartida || !f.at ? 0 : f.at.recetas.filter((r) => r.tipoDocumento === 'RECETA_MEDICA').length), centro: true },
     { t: 'Indicaciones', w: 9, v: (f) => (f.compartida || !f.at ? 0 : f.at.recetas.filter((r) => r.tipoDocumento !== 'RECETA_MEDICA').length), centro: true },
     {
@@ -257,6 +289,7 @@ export async function generarExcelVisor(o: OpcionesExcelVisor) {
     { t: 'Tipo', w: 13, v: ({ p }) => p.tipo },
     { t: 'Pie', w: 12, v: ({ p }) => (p.pie ? PIE[p.pie] ?? p.pie : '') },
     { t: 'Ubicación', w: 18, v: ({ p }) => p.ubicacion ?? '', wrap: true },
+    { t: 'Foto del consentimiento', w: 14, v: ({ f }) => fotoDe(f), centro: true, wrap: true },
     { t: 'Médico de la cita', w: 24, v: ({ f }) => persona(f.v.medico) || 'Sin médico asignado', wrap: true },
     { t: 'Servicio', w: 28, v: ({ f }) => f.v.servicio.nombre, wrap: true },
   ];

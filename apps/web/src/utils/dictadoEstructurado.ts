@@ -625,14 +625,15 @@ export function interpretarLesion(texto: string): LesionDictada {
   return { tipoLesion, pie, zona, grado, texto: texto.trim() };
 }
 
-/** Sugiere el tipo de procedimiento a partir de lo dictado ("… láser …" → laser). */
+/** Sugiere el tipo de procedimiento a partir de lo dictado ("… matricectomía …" → matricectomia). */
 export function adivinarTipoProcedimiento(texto: string): TipoProcedimiento | null {
   const t = sinAcentos(texto.toLowerCase());
   const reglas: [RegExp, TipoProcedimiento][] = [
-    // La espiculectomía (lo más común en el uñero) es una onicotomía; si además hay matricectomía, gana esta (va primero).
-    // (25-nov-2026: la quiropodia se retiró de la lista —es profilaxis, no un procedimiento—, así que ya no se sugiere.)
-    [/matricectom/, 'matricectomia'], [/\blaser\b/, 'laser'], [/onicotom|espiculectom/, 'onicotomia'],
-    [/infiltrac/, 'infiltracion'], [/de[sb]brid/, 'debridacion'], [/curaci/, 'curacion'],
+    // Solo se sugieren los tipos que la lista ofrece (la que definieron los doctores el 04-dic-2026). La matricectomía va
+    // primero: si se dicta junto con un retiro, gana ella. Lo retirado (curación, láser, onicotomía…) ya no se sugiere.
+    [/matricectom/, 'matricectomia'], [/retiro (de |del |de la )?(borde )?lateral/, 'retiro_lateral'],
+    [/retiro (de |de la )?(lamina|una)\b/, 'retiro_lamina'], [/cauteriz|\bvph\b/, 'cauterizacion_vph'], [/ortonix/, 'ortonixia'],
+    [/extraccion (de |del |de un )?nucleo|enucleacion/, 'extraccion_nucleo'], [/infiltrac/, 'infiltracion_heloma'],
   ];
   for (const [re, tipo] of reglas) if (re.test(t)) return tipo;
   return null;

@@ -24,6 +24,6 @@ export function datosFaltantes(p: DatosContactoPaciente): string[] {
 }
 
 /** true si falta cualquiera de: correo, teléfono válido, fecha de nacimiento. */
-export function faltanDatosPaciente(p: DatosContactoPaciente): boolean {
+export function faltanDatosPaciente(p: DatosContactoPaciente): boolean {  
   return datosFaltantes(p).length > 0;
 }

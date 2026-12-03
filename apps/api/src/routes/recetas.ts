@@ -156,7 +156,7 @@ router.get('/paciente/:pacienteId', ...ver, async (req, res) => {
 // GET /recetas/:id
 router.get('/:id', ...ver, async (req, res) => {
   const meta = await recetaMeta(req.params.id, req);
-  assertSede(req, meta.sedeId);
+  await hc.assertLecturaClinica(req, meta); // leer: quien puede abrir la historia del paciente, sea cual sea la sede de la receta
   const receta = await rx.getRecetaCompleta(meta.id);
   await hc.auditarLecturaHC({ ...ctx(req), pacienteId: meta.pacienteId, origen: 'receta', recetaId: meta.id, sedeId: meta.sedeId });
   res.json(receta);
@@ -167,7 +167,7 @@ router.get('/:id', ...ver, async (req, res) => {
 // COPIA PARA FARMACIA y en la impresora parecía un duplicado). ?copias=2 agrega la copia para farmacia.
 router.get('/:id/pdf', ...ver, async (req, res) => {
   const meta = await recetaMeta(req.params.id, req);
-  assertSede(req, meta.sedeId);
+  await hc.assertLecturaClinica(req, meta); // leer: quien puede abrir la historia del paciente, sea cual sea la sede de la receta
   const receta = await rx.getRecetaCompleta(meta.id);
   await hc.auditarLecturaHC({ ...ctx(req), pacienteId: meta.pacienteId, origen: 'pdf', recetaId: meta.id, sedeId: meta.sedeId });
   const conCopia = receta.tipoDocumento === 'RECETA_MEDICA' && req.query.copias === '2';
