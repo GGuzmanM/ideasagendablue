@@ -11,6 +11,8 @@ export interface Usuario {
   email: string;
   rol: string;
   activo: boolean;
+  esCumpleanos?: boolean;
+  cumpleanosDia?: string | null;
   creadoEn: string;
   sedes: UsuarioSede[]; // sedes de login (a qué sedes puede acceder) — ignoradas si está vinculado al roster
   recepcionistaId: string | null;                       // vínculo con la ficha del roster (Movimientos)
@@ -45,6 +47,8 @@ export interface EditarUsuarioPayload {
   crearFicha?: { sedeId: string; colegiatura?: string };
   /** CMP del médico (se guarda en su ficha). '' = quitarlo. */
   colegiatura?: string | null;
+  /** true = marcar cumpleaños hoy (Lima); false = quitarlo. */
+  esCumpleanos?: boolean;
 }
 
 export const usersApi = {

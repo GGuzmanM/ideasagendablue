@@ -7,6 +7,7 @@ import { useAnalyticsFiltros } from './analytics/filtros';
 import { GlobalFilterBar } from './analytics/GlobalFilterBar';
 import { HeroFunnel } from './analytics/HeroFunnel';
 import { KPIS, GRUPOS, type KpiDef } from './analytics/kpis';
+import { AceboTitulo, LucesEncabezado, SaludoNavideno } from '../components/navidad/Navidad';
 
 // Acento por tema (encoda el área, no decora): operación=azul, calidad=verde salud,
 // comercial=rosa, sedes=ámbar, agentes=violeta.
@@ -60,9 +61,10 @@ export function AnalyticsPage() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-slate-50">
       {/* Encabezado */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between flex-shrink-0">
+      <div className="relative bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between flex-shrink-0">
+        <LucesEncabezado />
         <div>
-          <h1 className="text-xl font-black text-slate-800">Tablero de Analytics</h1>
+          <h1 className="text-xl font-black text-slate-800 flex items-center gap-1.5">Tablero de Analytics<AceboTitulo /><SaludoNavideno className="ml-1" /></h1>
           <p className="text-xs text-slate-400 mt-0.5">Vista general · toca cualquier tarjeta para ver el detalle</p>
         </div>
         <button onClick={exportarResumen} className="px-4 py-2 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 flex items-center gap-2">

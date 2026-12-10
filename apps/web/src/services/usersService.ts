@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { usersApi, rolesApi, type Usuario, type Rol, type CrearUsuarioPayload, type EditarUsuarioPayload } from '../api';
+import { useAuthStore } from '../stores/authStore';
 
 export interface FormUsuarioState {
   nombre: string;
@@ -115,6 +116,26 @@ export function useUsersData() {
     },
   });
 
+  const toggleCumpleanosMut = useMutation({
+    mutationFn: ({ id, esCumpleanos }: { id: string; esCumpleanos: boolean; nombre: string }) =>
+      usersApi.actualizar(id, { esCumpleanos }),
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      // Si el admin marcó/desmarcó su propia cuenta, refrescamos la sesión al instante para previsualizar.
+      if (vars.id === useAuthStore.getState().usuario?.id) {
+        void useAuthStore.getState().checkAuth();
+      }
+      toast.success(
+        vars.esCumpleanos
+          ? `🎂 Modo cumpleañero activado hoy para ${vars.nombre}`
+          : `Modo cumpleañero desactivado para ${vars.nombre}`,
+      );
+    },
+    onError: (e: Error) => {
+      toast.error(e.message || 'No se pudo actualizar el modo cumpleañero');
+    },
+  });
+
   const eliminarMut = useMutation({
     mutationFn: (id: string) => usersApi.eliminar(id),
     onSuccess: () => {
@@ -154,8 +175,9 @@ export function useUsersData() {
     const activos = usuarios.filter(u => u.activo).length;
     const inactivos = total - activos;
     const rolesUnicos = new Set(usuarios.map(u => u.rol)).size;
+    const cumpleanerosHoy = usuarios.filter(u => u.esCumpleanos).length;
 
-    return { total, activos, inactivos, rolesUnicos };
+    return { total, activos, inactivos, rolesUnicos, cumpleanerosHoy };
   }, [usuarios]);
 
   // Handlers for modal
@@ -208,6 +230,7 @@ export function useUsersData() {
     crearMut,
     editarMut,
     toggleActivoMut,
+    toggleCumpleanosMut,
     eliminarMut,
     recargarUsuarios,
     // Utilities

@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '../../utils/cn';
 import { useAuthStore } from '../../stores/authStore';
-import { useNavidadStore, type PersonajeNavidad } from '../../stores/navidadStore';
+import { useNavidadStore, useTematicaFestiva, type PersonajeNavidad } from '../../stores/navidadStore';
 
 // ============================================================================
 // 1. ÁRBOL NAVIDEÑO COMÚN CON LUCES TITILANTES
@@ -66,6 +66,71 @@ export function PixelesArbol({ mapa, lado, className }: { mapa: string[]; lado: 
             fill={COLORES_ARBOL[c]}
             className={titila ? 'navidad-foco' : undefined}
             style={titila ? { animationDelay: `${(luz++ % 4) * 0.45}s` } : undefined}
+          />
+        );
+      }))}
+    </svg>
+  );
+}
+
+// ============================================================================
+// 1B. COPA DORADA CON FUEGOS ARTIFICIALES Y «2027» (MODO AÑO NUEVO)
+// ============================================================================
+const COLORES_ANO_NUEVO: Record<string, string> = {
+  Y: '#fbbf24', // Oro vivo
+  y: '#d97706', // Oro sombra
+  W: '#fef08a', // Champán brillante / luz
+  w: '#ffffff', // Blanco destello
+  B: '#38bdf8', // Fuego artificial celeste
+  M: '#f472b6', // Fuego artificial magenta
+  k: '#1e293b', // Contorno suave
+};
+const CHISPAS_ANO_NUEVO = new Set(['B', 'M', 'w']);
+
+const COPA_ANO_NUEVO = [
+  '..B.....w.....M..', // 0: Fuegos artificiales
+  '.B.B...Y.Y...M.M.', // 1: Estallidos
+  '..B...w...w...M..', // 2: Destellos
+  '.......W.W.......', // 3: Burbujas champán
+  '....kkkkkkkkk....', // 4: Borde copa
+  '....kWWWWWWwk....', // 5: Espuma champán
+  '....kYYYYYYyk....', // 6: Copa dorada
+  '....kYYWWYYyk....', // 7: Brillo en copa
+  '.....kYYYYyk.....', // 8: Curva copa
+  '......kYYyk......', // 9: Base cáliz
+  '.......kYk.......', // 10: Tallo
+  '......kYYYk......', // 11: Pie copa
+  '....kYYYYYYYk....', // 12: Base dorada
+  '.................', // 13: Espacio
+  '.YYY.YYY.YYY.YYY.', // 14: 2 0 2 7
+  '...Y.Y.Y...Y...Y.', // 15: 2 0 2 7
+  '.YYY.Y.Y.YYY...Y.', // 16: 2 0 2 7
+  '.Y...Y.Y.Y.....Y.', // 17: 2 0 2 7
+  '.YYY.YYY.YYY...Y.', // 18: 2 0 2 7
+];
+
+export function PixelesAnoNuevo({ lado, className }: { lado: number; className?: string }) {
+  const ancho = Math.max(...COPA_ANO_NUEVO.map((f) => f.length));
+  let chispa = 0;
+  return (
+    <svg
+      aria-hidden
+      width={ancho * lado}
+      height={COPA_ANO_NUEVO.length * lado}
+      viewBox={`0 0 ${ancho} ${COPA_ANO_NUEVO.length}`}
+      shapeRendering="crispEdges"
+      className={className}
+    >
+      {COPA_ANO_NUEVO.flatMap((fila, y) => [...fila].map((c, x) => {
+        if (c === '.') return null;
+        const titila = CHISPAS_ANO_NUEVO.has(c) && y <= 3;
+        return (
+          <rect
+            key={`an-${x}-${y}`}
+            x={x} y={y} width={1} height={1}
+            fill={COLORES_ANO_NUEVO[c]}
+            className={titila ? 'navidad-foco' : undefined}
+            style={titila ? { animationDelay: `${(chispa++ % 4) * 0.45}s` } : undefined}
           />
         );
       }))}
@@ -1059,11 +1124,13 @@ export function seccionNavidena(email?: string | null, rol?: string | null): Sec
 function Escena({
   compacto,
   testid,
+  esAnoNuevo,
   onClick,
   children,
 }: {
   compacto: boolean;
   testid: string;
+  esAnoNuevo: boolean;
   onClick?: () => void;
   children?: ReactNode;
 }) {
@@ -1073,14 +1140,14 @@ function Escena({
         type="button"
         onClick={onClick}
         data-testid={testid}
-        title="Haz clic para elegir o cambiar tu personaje navideño 🎄"
+        title={esAnoNuevo ? 'Haz clic para elegir o cambiar tu compañero de Año Nuevo 🎆' : 'Haz clic para elegir o cambiar tu personaje navideño 🎄'}
         className="group relative select-none flex flex-col items-center justify-center cursor-pointer focus:outline-none transition-transform hover:scale-105 active:scale-95 mx-auto"
       >
         <div className={cn('flex items-end justify-center', compacto ? 'gap-0' : 'gap-2.5')}>
-          <PixelesArbol mapa={ARBOL} lado={compacto ? 2 : 3} />
+          {esAnoNuevo ? <PixelesAnoNuevo lado={compacto ? 2 : 3} /> : <PixelesArbol mapa={ARBOL} lado={compacto ? 2 : 3} />}
           {!compacto && children && <div className="navidad-mascota-pixel origin-bottom">{children}</div>}
         </div>
-        <div className={cn('h-1.5 rounded-full bg-white/80 -mt-0.5', compacto ? 'w-9' : 'w-32')} />
+        <div className={cn('h-1.5 rounded-full -mt-0.5', esAnoNuevo ? 'bg-amber-200/90' : 'bg-white/80', compacto ? 'w-9' : 'w-32')} />
         {!compacto && (
           <span className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-5 text-[10px] bg-black/75 text-white px-2 py-0.5 rounded-full pointer-events-none whitespace-nowrap shadow">
             Cambiar personaje ✨
@@ -1091,11 +1158,12 @@ function Escena({
   );
 }
 
-/** Escena navideña del pie del menú: arbolito + la mascota seleccionada por el usuario (o su predeterminada). */
+/** Escena festiva del pie del menú: arbolito (o copa 2027 en Año Nuevo) + la mascota seleccionada por el usuario. */
 export function EscenaPixel({ compacto = false }: { compacto?: boolean }) {
   const usuario = useAuthStore((s) => s.usuario);
   const personajeGuardado = useNavidadStore((s) => s.personaje);
   const abrirModalSelector = useNavidadStore((s) => s.abrirModalSelector);
+  const tematica = useTematicaFestiva();
 
   const personaje = personajeGuardado ?? personajePredeterminado(usuario?.email, usuario?.rol);
 
@@ -1108,10 +1176,10 @@ export function EscenaPixel({ compacto = false }: { compacto?: boolean }) {
   else if (personaje === 'dino') mascota = <TRexPixel lado={2} />;
   else if (personaje === 'capibara') mascota = <CapibaraPixel lado={2} />;
   else if (personaje === 'stitch') mascota = <StitchPixel lado={2} />;
-  // 'arbol' -> mascota es null, solo se muestra el árbol
+  // 'arbol' -> mascota es null, solo se muestra el árbol o la copa de Año Nuevo
 
   return (
-    <Escena compacto={compacto} testid={`navidad-escena-${personaje}`} onClick={abrirModalSelector}>
+    <Escena compacto={compacto} esAnoNuevo={tematica === 'ano-nuevo'} testid={`navidad-escena-${personaje}`} onClick={abrirModalSelector}>
       {mascota}
     </Escena>
   );

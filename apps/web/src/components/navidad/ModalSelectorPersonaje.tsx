@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../utils/cn';
 import { useAuthStore } from '../../stores/authStore';
-import { useNavidadStore, type PersonajeNavidad } from '../../stores/navidadStore';
+import { useNavidadStore, useTematicaFestiva, type PersonajeNavidad } from '../../stores/navidadStore';
 import {
   StitchPixel,
   TRexPixel,
@@ -13,6 +13,7 @@ import {
   MapachePixel,
   SquirtlePixel,
   PixelesArbol,
+  PixelesAnoNuevo,
   ARBOL,
   personajePredeterminado,
 } from './EscenaPixel';
@@ -129,6 +130,8 @@ export function ModalSelectorPersonaje() {
   const setPersonaje = useNavidadStore((s) => s.setPersonaje);
 
   const usuario = useAuthStore((s) => s.usuario);
+  const tematica = useTematicaFestiva();
+  const esAnoNuevo = tematica === 'ano-nuevo';
   const predeterminado = personajePredeterminado(usuario?.email, usuario?.rol);
   const seleccionado = personajeActual ?? predeterminado;
 
@@ -155,8 +158,15 @@ export function ModalSelectorPersonaje() {
       }}
     >
       <div className="relative w-full max-w-4xl max-h-[90vh] flex flex-col bg-slate-900 border border-white/15 rounded-3xl shadow-2xl overflow-hidden text-white">
-        {/* Cabecera con ambientación navideña */}
-        <div className="relative p-5 sm:p-6 pb-4 border-b border-white/10 bg-gradient-to-r from-red-950/40 via-slate-900 to-emerald-950/40">
+        {/* Cabecera con ambientación festiva */}
+        <div
+          className={cn(
+            'relative p-5 sm:p-6 pb-4 border-b border-white/10 bg-gradient-to-r',
+            esAnoNuevo
+              ? 'from-amber-950/50 via-slate-900 to-sky-950/40'
+              : 'from-red-950/40 via-slate-900 to-emerald-950/40',
+          )}
+        >
           <button
             type="button"
             onClick={cerrar}
@@ -167,17 +177,26 @@ export function ModalSelectorPersonaje() {
           </button>
           <div className="flex items-center gap-3">
             <span className="text-3xl select-none" aria-hidden>
-              🎄
+              {esAnoNuevo ? '🎆' : '🎄'}
             </span>
             <div>
               <h2 id="modal-navidad-titulo" className="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
-                Elige tu Compañero Navideño
-                <span className="text-xs font-normal px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                  Edición 2026
+                {esAnoNuevo ? 'Elige tu Compañero de Año Nuevo' : 'Elige tu Compañero Navideño'}
+                <span
+                  className={cn(
+                    'text-xs font-normal px-2.5 py-0.5 rounded-full border',
+                    esAnoNuevo
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                  )}
+                >
+                  {esAnoNuevo ? 'Edición 2027' : 'Edición 2026'}
                 </span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-300/85 mt-0.5">
-                Selecciona la mascota que acompañará el arbolito en el menú lateral durante esta temporada.
+                {esAnoNuevo
+                  ? 'Selecciona la mascota que acompañará tu copa y fuegos artificiales en el menú lateral.'
+                  : 'Selecciona la mascota que acompañará el arbolito en el menú lateral durante esta temporada.'}
               </p>
             </div>
           </div>
@@ -189,6 +208,15 @@ export function ModalSelectorPersonaje() {
             {OPCIONES.map((opcion) => {
               const esActivo = seleccionado === opcion.id;
               const recomendado = opcion.esRecomendado(usuario?.email, usuario?.rol);
+              const esSoloDecoracion = opcion.id === 'arbol';
+              const nombre = esSoloDecoracion && esAnoNuevo ? 'Solo Copa 2027' : opcion.nombre;
+              const subtitulo = esSoloDecoracion && esAnoNuevo ? 'Brindis dorado y fuegos' : opcion.subtitulo;
+              const descripcion = esSoloDecoracion && esAnoNuevo
+                ? 'Copa de champán dorada con chispas brillantes y celebración 2027.'
+                : opcion.descripcion;
+              const renderIcono = esSoloDecoracion && esAnoNuevo
+                ? (lado: number) => <PixelesAnoNuevo lado={lado} />
+                : opcion.render;
 
               return (
                 <div
@@ -226,18 +254,18 @@ export function ModalSelectorPersonaje() {
 
                   {/* Escaparate Pixel Art */}
                   <div className="h-28 w-full flex items-center justify-center my-1 group-hover:scale-105 transition-transform duration-200">
-                    {opcion.render(2.3)}
+                    {renderIcono(2.3)}
                   </div>
 
                   {/* Textos */}
                   <h3 className="font-bold text-sm text-white group-hover:text-amber-200 transition-colors">
-                    {opcion.nombre}
+                    {nombre}
                   </h3>
                   <p className="text-[11px] font-medium text-emerald-400/90 mt-0.5">
-                    {opcion.subtitulo}
+                    {subtitulo}
                   </p>
                   <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-relaxed">
-                    {opcion.descripcion}
+                    {descripcion}
                   </p>
 
                   {/* Botón de acción */}

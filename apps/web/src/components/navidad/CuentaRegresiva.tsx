@@ -2,17 +2,18 @@
 // pasada Navidad, hacia Año Nuevo; el 25-dic y del 1 al 6 de enero muestra el saludo.
 // Hora de Lima (UTC−5 fijo, sin horario de verano); se refresca cada 30 s.
 import { useEffect, useState } from 'react';
-import { Acebo } from './Adornos';
+import { Acebo, EstrellaFiesta } from './Adornos';
+import { useTematicaFestiva, type TematicaFestiva } from '../../stores/navidadStore';
 
 export interface MomentoNavideno { titulo: string; emoji: string; dias?: number; horas?: number; minutos?: number }
 
-export function momentoNavideno(ahora: Date = new Date()): MomentoNavideno {
+export function momentoNavideno(ahora: Date = new Date(), tematicaForzada?: TematicaFestiva): MomentoNavideno {
   const l = new Date(ahora.getTime() - 5 * 3_600_000); // «reloj de pared» de Lima, leído con getUTC*
   const anio = l.getUTCFullYear(), mes = l.getUTCMonth() + 1, dia = l.getUTCDate();
-  if (mes === 12 && dia === 25) return { titulo: '¡Feliz Navidad!', emoji: '🎅' };
+  if (mes === 12 && dia === 25 && tematicaForzada !== 'ano-nuevo') return { titulo: '¡Feliz Navidad!', emoji: '🎅' };
   if (mes === 1 && dia === 1) return { titulo: `¡Feliz Año Nuevo ${anio}!`, emoji: '🎆' };
   if (mes === 1) return { titulo: `¡Feliz ${anio}!`, emoji: '✨' };
-  const haciaNavidad = !(mes === 12 && dia > 25);
+  const haciaNavidad = tematicaForzada === 'ano-nuevo' ? false : !(mes === 12 && dia > 25);
   const meta = haciaNavidad ? Date.UTC(anio, 11, 25) : Date.UTC(anio + 1, 0, 1);
   const resto = Math.max(0, meta - l.getTime());
   return {
@@ -24,20 +25,22 @@ export function momentoNavideno(ahora: Date = new Date()): MomentoNavideno {
   };
 }
 
-function useMomentoNavideno(): MomentoNavideno {
-  const [m, setM] = useState(() => momentoNavideno());
+function useMomentoNavideno(tematica: TematicaFestiva): MomentoNavideno {
+  const [m, setM] = useState(() => momentoNavideno(new Date(), tematica));
   useEffect(() => {
-    const id = window.setInterval(() => setM(momentoNavideno()), 30_000);
+    setM(momentoNavideno(new Date(), tematica));
+    const id = window.setInterval(() => setM(momentoNavideno(new Date(), tematica)), 30_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [tematica]);
   return m;
 }
 
 const dos = (n = 0) => String(n).padStart(2, '0');
 
-/** «43 días · 07 h · 12 min para Navidad». `compacto` (menú plegado) = emoji + número. */
+/** «43 días · 07 h · 12 min para Navidad / Año Nuevo». `compacto` (menú plegado) = emoji + número. */
 export function CuentaRegresiva({ compacto = false }: { compacto?: boolean }) {
-  const m = useMomentoNavideno();
+  const tematica = useTematicaFestiva();
+  const m = useMomentoNavideno(tematica);
   const saludo = m.dias === undefined;
   const detalle = saludo ? m.titulo : `Faltan ${m.dias} día${m.dias === 1 ? '' : 's'}, ${m.horas} h y ${m.minutos} min ${m.titulo}`;
 
@@ -54,7 +57,9 @@ export function CuentaRegresiva({ compacto = false }: { compacto?: boolean }) {
   return (
     <div data-testid="cuenta-regresiva" title={detalle}
       className="relative mx-1 mt-1 mb-3 rounded-xl border border-amber-200/30 bg-gradient-to-br from-white/15 to-white/5 px-2.5 py-1.5">
-      <Acebo className="-top-2.5 -right-2 w-7 rotate-12" />
+      {tematica === 'ano-nuevo'
+        ? <EstrellaFiesta className="-top-2.5 -right-2 w-7 rotate-12" />
+        : <Acebo className="-top-2.5 -right-2 w-7 rotate-12" />}
       {saludo ? (
         <div className="flex items-center gap-2.5">
           <span className="text-lg leading-none">{m.emoji}</span>

@@ -7,6 +7,7 @@ import { AppError } from '../middleware/errorHandler';
 import { esRolConFicha, resolverFichaEnTx, FichaResuelta, nombreDeUsuarioAFichaEnTx } from '../services/fichaUsuarioService';
 import { esRolMedico } from '../utils/rolesMedico';
 import { auditEnTx } from '../services/audit';
+import { hoyLimaStr } from '../utils/fechaLima';
 
 const router = Router();
 
@@ -39,18 +40,22 @@ const editarSchema = z.object({
   crearFicha: z.object({ sedeId: z.string().uuid(), colegiatura: z.string().trim().max(30).nullable().optional() }).optional(),
   // CMP del médico: se guarda en SU ficha de profesional (la receta lo toma de ahí). '' o null = quitarlo.
   colegiatura: z.string().trim().max(30).nullable().optional(),
+  // Modo cumpleañero: true = marca la fecha de hoy (Lima); false = quita la marca.
+  esCumpleanos: z.boolean().optional(),
 });
 
 // Selección estándar de un usuario (incluye sedes de login + vínculos con roster y profesional).
 const usuarioSelect = {
-  id: true, nombre: true, email: true, rol: true, activo: true, creadoEn: true, recepcionistaId: true, profesionalId: true,
+  id: true, nombre: true, email: true, rol: true, activo: true, cumpleanosDia: true, creadoEn: true, recepcionistaId: true, profesionalId: true,
   sedes: { select: { sede: { select: { id: true, nombre: true } } } },
   recepcionista: { select: { id: true, nombre: true } },
   profesional: { select: { id: true, nombres: true, apellidos: true, tipo: true, colegiatura: true, esEquipo: true } },
 } as const;
-// Aplana `sedes: [{ sede: {...} }]` → `sedes: [{ id, nombre }]`.
-const serializarUsuario = (u: { sedes: { sede: { id: string; nombre: string } }[] } & Record<string, unknown>) => ({
-  ...u, sedes: u.sedes.map((s) => s.sede),
+// Aplana `sedes: [{ sede: {...} }]` → `sedes: [{ id, nombre }]` y expone si hoy es su cumpleaños.
+const serializarUsuario = (u: { cumpleanosDia?: string | null; sedes: { sede: { id: string; nombre: string } }[] } & Record<string, unknown>) => ({
+  ...u,
+  esCumpleanos: u.cumpleanosDia === hoyLimaStr(),
+  sedes: u.sedes.map((s) => s.sede),
 });
 
 // Valida que todos los sedeIds existan; devuelve el arreglo saneado.
@@ -220,6 +225,7 @@ router.put('/:id', ...editarAdmins, async (req, res) => {
   if (data.email) update.email = data.email.toLowerCase();
   if (data.rol) update.rol = data.rol;
   if (typeof data.activo === 'boolean') update.activo = data.activo;
+  if (typeof data.esCumpleanos === 'boolean') update.cumpleanosDia = data.esCumpleanos ? hoyLimaStr() : null;
   if (data.password) update.passwordHash = await bcrypt.hash(data.password, 12);
 
   // Sedes de login: si vienen en el payload, se SINCRONIZAN (reemplaza el set completo). Si NO

@@ -354,6 +354,7 @@ export function UsersPage() {
     crearMut,
     editarMut,
     toggleActivoMut,
+    toggleCumpleanosMut,
     eliminarMut,
     obtenerLabelRol,
   } = useUsersData();
@@ -407,6 +408,9 @@ export function UsersPage() {
             <KpiCard icon="check_circle" label="Activos" value={stats.activos} tint="bg-emerald-100" iconColor="text-emerald-700" />
             <KpiCard icon="block" label="Inactivos" value={stats.inactivos} tint="bg-rose-100" iconColor="text-rose-700" />
             <KpiCard icon="badge" label="Roles activos" value={stats.rolesUnicos} tint="bg-amber-100" iconColor="text-amber-700" />
+            {stats.cumpleanerosHoy > 0 && (
+              <KpiCard icon="cake" label="Cumpleaños hoy" value={stats.cumpleanerosHoy} tint="bg-rose-100" iconColor="text-rose-600" />
+            )}
           </div>
         </div>
 
@@ -539,24 +543,34 @@ export function UsersPage() {
                         key={u.id}
                         className={cn(
                           'hover:bg-slate-50/70 transition-colors',
-                          esYo && 'bg-blue-50/30 hover:bg-blue-50/50'
+                          u.esCumpleanos
+                            ? 'bg-amber-50/50 hover:bg-amber-50/80'
+                            : esYo && 'bg-blue-50/30 hover:bg-blue-50/50'
                         )}
                       >
                         {/* Usuario / Avatar */}
                         <td className="py-3.5 px-4 pl-6">
                           <div className="flex items-center gap-3">
                             <div
-                              className="w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs"
+                              className={cn(
+                                'w-10 h-10 rounded-full flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs',
+                                u.esCumpleanos && 'ring-2 ring-amber-400 ring-offset-1',
+                              )}
                               style={{ backgroundColor: avatarColor }}
                             >
                               {initials}
                             </div>
                             <div>
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <span className="font-semibold text-slate-900">{u.nombre}</span>
                                 {esYo && (
                                   <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-700 border border-blue-200">
                                     Tú
+                                  </span>
+                                )}
+                                {u.esCumpleanos && (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-gradient-to-r from-amber-100 to-rose-100 text-amber-900 border border-amber-300/80">
+                                    🎂 Cumpleaños hoy
                                   </span>
                                 )}
                               </div>
@@ -612,6 +626,21 @@ export function UsersPage() {
                         {/* Acciones */}
                         <td className="py-3.5 px-4 pr-6 text-right">
                           <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => toggleCumpleanosMut.mutate({ id: u.id, esCumpleanos: !u.esCumpleanos, nombre: u.nombre })}
+                              disabled={toggleCumpleanosMut.isPending}
+                              data-testid={`toggle-cumple-${u.id}`}
+                              className={cn(
+                                'p-1.5 rounded-lg transition-all',
+                                u.esCumpleanos
+                                  ? 'bg-gradient-to-br from-amber-100 to-rose-100 text-amber-800 ring-1 ring-amber-300 shadow-xs hover:brightness-95'
+                                  : 'text-slate-400 hover:text-amber-600 hover:bg-amber-50',
+                              )}
+                              title={u.esCumpleanos ? 'Cumpleaños activo hoy (clic para desactivar)' : 'Activar modo cumpleañero hoy 🎂'}
+                            >
+                              <span className="material-symbols-outlined text-lg">cake</span>
+                            </button>
+
                             <button
                               onClick={() => abrirModalEditar(u)}
                               className="p-1.5 text-slate-500 hover:text-primary hover:bg-slate-100 rounded-lg transition-colors"

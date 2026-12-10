@@ -5,6 +5,8 @@ import { useContadorControles } from '../../services/controlesService';
 import { rutaWeb } from '../../utils/rutaBase';
 import { CuentaRegresiva, EscenaPixel, Gorrito, NavidadSwitch, Nieve, useTituloNavideno } from '../navidad/Navidad';
 import { useNavidadVisible } from '../../stores/navidadStore';
+import { CoronaCumple, CumpleanosGlobal, TarjetaCumpleanos } from '../cumpleanos/Cumpleanos';
+import { useEsCumpleanos } from '../../stores/cumpleanosStore';
 
 // El menú se guía por PERMISOS del rol (configurables en Administración → Roles).
 const navItems = [
@@ -27,19 +29,24 @@ export function Sidebar() {
   // Alerta de controles (4.2): vencidos + los que vencen en 7 días, sobre «Bandeja clínica».
   const controles = useContadorControles();
   const navidad = useNavidadVisible();
-  useTituloNavideno(navidad);
+  const esCumple = useEsCumpleanos();
+  useTituloNavideno(navidad && !esCumple);
 
   return (
-    <nav className={cn("w-16 bg-[#0e4f9f] flex flex-col items-center py-3 gap-1 flex-shrink-0", navidad && "navidad-menu")}>
+    <nav className={cn("w-16 bg-[#0e4f9f] flex flex-col items-center py-3 gap-1 flex-shrink-0", (navidad || esCumple) && "navidad-menu")}>
+      <CumpleanosGlobal />
       {/* Logo */}
       <div className="mb-4 relative">
         <div className="w-9 h-9 bg-white rounded-xl flex items-center justify-center p-1.5" title="Limablue Agenda">
           <img src={rutaWeb('/logo-login.png')} alt="Limablue" className="w-full h-full object-contain" />
         </div>
-        {navidad && <Gorrito className="-top-3 -left-2.5 w-6 -rotate-[18deg]" />}
-        {navidad && <Nieve />}
+        {esCumple
+          ? <CoronaCumple className="-top-3 -left-2 w-6 -rotate-[16deg]" />
+          : navidad && <Gorrito className="-top-3 -left-2.5 w-6 -rotate-[18deg]" />}
+        {!esCumple && navidad && <Nieve />}
       </div>
 
+      {esCumple && <TarjetaCumpleanos compacto />}
       {navidad && <CuentaRegresiva compacto />}
 
       {/* Nav */}

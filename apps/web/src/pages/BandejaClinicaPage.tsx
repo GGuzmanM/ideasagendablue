@@ -5,6 +5,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { useBandejaPage } from '../services/historiaClinicaService';
 import { useAuthStore } from '../stores/authStore';
 import { ControlesPorAgendar } from '../components/historiaClinica/ControlesPorAgendar';
+import { AceboEsquina, GorritoNavideno, LucesEncabezado, SaludoNavideno } from '../components/navidad/Navidad';
 
 const fmtFecha = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 const CARD = 'rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5';
@@ -18,10 +19,14 @@ export function BandejaClinicaPage() {
   const completas = abiertas.filter((a) => a.faltantes.length === 0);
 
   return (
-    <div className="p-4 lg:p-6 space-y-5 max-w-[1100px] overflow-y-auto h-full">
+    <div className="relative p-4 lg:p-6 space-y-5 max-w-[1100px] overflow-y-auto h-full">
+      <LucesEncabezado className="top-0" />
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="font-headline-md text-headline-md font-bold text-on-surface flex items-center gap-2"><span className="material-symbols-outlined text-primary">inbox</span>Bandeja clínica</h1>
+          <h1 className="font-headline-md text-headline-md font-bold text-on-surface flex items-center gap-2">
+            <span className="relative inline-flex"><span className="material-symbols-outlined text-primary">inbox</span><GorritoNavideno className="-top-2.5 -left-1.5 w-[19px] -rotate-[20deg]" /></span>Bandeja clínica
+            <SaludoNavideno className="ml-1" />
+          </h1>
           <p className="text-xs text-on-surface-variant mt-0.5">Lo que quedó abierto en la ronda y los pacientes que no vuelven.</p>
         </div>
         <button onClick={b.refrescar} className={BTN_SEC}><span className="material-symbols-outlined text-base">refresh</span>Actualizar</button>
@@ -33,7 +38,8 @@ export function BandejaClinicaPage() {
       {b.cargando ? <Skeleton className="h-40 w-full" /> : b.error ? <p className="text-sm text-rose-700">{b.error.message}</p> : (
         <>
           {/* Atenciones abiertas */}
-          <section className={CARD}>
+          <section className={`relative ${CARD}`}>
+            <AceboEsquina />
             <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
               <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface flex items-center gap-2"><span className="material-symbols-outlined text-primary">pending_actions</span>Atenciones abiertas ({abiertas.length})</h2>
               {puedeRegistrar && completas.length > 0 && (

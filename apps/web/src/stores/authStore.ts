@@ -33,6 +33,9 @@ export interface UsuarioAuth {
   profesionalId?: string | null;
   profesional?: { id: string; nombres: string; apellidos: string; tipo: string; colegiatura: string | null } | null;
   esMedicoPrescriptor?: boolean;
+  /** true cuando el administrador marcó el cumpleaños de este usuario para el día de hoy (Lima). */
+  esCumpleanos?: boolean;
+  cumpleanosDia?: string | null;
 }
 
 interface AuthState {

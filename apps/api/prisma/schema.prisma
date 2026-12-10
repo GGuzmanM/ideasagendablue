@@ -1378,9 +1378,12 @@ model Usuario {
   nombre       String
   email        String    @unique
   passwordHash String
-  rol          String    @default("recepcionista")
-  activo       Boolean   @default(true)
-  deletedAt    DateTime?
+  rol           String    @default("recepcionista")
+  activo        Boolean   @default(true)
+  /// Fecha (YYYY-MM-DD, hora de Lima) en la que se activó el modo cumpleañero para este usuario.
+  /// Al cambiar de día se desactiva automáticamente sin intervención manual.
+  cumpleanosDia String?
+  deletedAt     DateTime?
 
   // Desempeño de Agentes: área del agente (null = sin clasificar) y su sede "principal"
   // para reportes (null = multi-sede o no aplica). NO reemplaza a UsuarioSede (acceso).

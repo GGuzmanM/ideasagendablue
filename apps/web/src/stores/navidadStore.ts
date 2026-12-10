@@ -7,15 +7,18 @@ import { persist } from 'zustand/middleware';
 import { useAuthStore } from './authStore';
 
 export type PersonajeNavidad = 'stitch' | 'dino' | 'capibara' | 'harry' | 'bob' | 'crash' | 'mapache' | 'squirtle' | 'arbol';
+export type TematicaFestiva = 'navidad' | 'ano-nuevo';
 
 interface NavidadState {
   activo: boolean;
   personaje: PersonajeNavidad | null;
   modalSelectorAbierto: boolean;
+  vistaPreviaTematica: TematicaFestiva | null;
   alternar: () => void;
   setPersonaje: (p: PersonajeNavidad | null) => void;
   abrirModalSelector: () => void;
   cerrarModalSelector: () => void;
+  setVistaPreviaTematica: (t: TematicaFestiva | null) => void;
 }
 
 export const useNavidadStore = create<NavidadState>()(
@@ -24,22 +27,24 @@ export const useNavidadStore = create<NavidadState>()(
       activo: false,
       personaje: null,
       modalSelectorAbierto: false,
+      vistaPreviaTematica: null,
       alternar: () =>
         set((s) => {
           const nuevo = !s.activo;
           return {
             activo: nuevo,
-            // Al encender el modo navideño, abrimos el selector para que la persona elija o confirme su mascota:
+            // Al encender el modo festivo, abrimos el selector para que la persona elija o confirme su mascota:
             modalSelectorAbierto: nuevo,
           };
         }),
       setPersonaje: (p) => set({ personaje: p, modalSelectorAbierto: false }),
       abrirModalSelector: () => set({ modalSelectorAbierto: true }),
       cerrarModalSelector: () => set({ modalSelectorAbierto: false }),
+      setVistaPreviaTematica: (t) => set({ vistaPreviaTematica: t }),
     }),
     {
       name: 'limablue-navidad',
-      partialize: (s) => ({ activo: s.activo, personaje: s.personaje }),
+      partialize: (s) => ({ activo: s.activo, personaje: s.personaje, vistaPreviaTematica: s.vistaPreviaTematica }),
     },
   ),
 );
@@ -63,9 +68,33 @@ const USUARIOS_ANTICIPADOS = [
 /** TEMPORAL (17-nov-2026): el rol admin también lo ve antes, para revisar la capibara. Poner en false para quitarlo. */
 const ADMIN_ANTICIPADO = true;
 
-/** Modo navideño habilitado para todas las cuentas (18-nov-2026) para que todo el equipo pueda disfrutarlo y escoger su mascota. */
-export function esTemporadaNavidad(_ahora: Date = new Date(), _email?: string | null, _rol?: string | null): boolean {
-  return true;
+/** Modo prueba de Año Nuevo para admin: en false para producción (se activa automáticamente del 26-dic al 6-ene). */
+export const ADMIN_VE_ANO_NUEVO = false;
+
+/** ¿Estamos en temporada de Año Nuevo (26 de diciembre al 6 de enero, hora de Lima)? */
+export function esTemporadaAnoNuevo(ahora: Date = new Date(), rol?: string | null): boolean {
+  if (ADMIN_VE_ANO_NUEVO && rol === 'admin') return true;
+  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', month: 'numeric', day: 'numeric' }).formatToParts(ahora);
+  const mes = Number(partes.find((p) => p.type === 'month')?.value);
+  const dia = Number(partes.find((p) => p.type === 'day')?.value);
+  return (mes === 12 && dia >= 26) || (mes === 1 && dia <= 6);
+}
+
+/** Temática festiva activa para la persona actual ('navidad' hasta el 25-dic; 'ano-nuevo' del 26-dic al 6-ene). */
+export function useTematicaFestiva(): TematicaFestiva {
+  const rol = useAuthStore((s) => s.usuario?.rol);
+  const vistaPrevia = useNavidadStore((s) => s.vistaPreviaTematica);
+  if (ADMIN_VE_ANO_NUEVO && rol === 'admin' && vistaPrevia) return vistaPrevia;
+  return esTemporadaAnoNuevo(new Date(), rol) ? 'ano-nuevo' : 'navidad';
+}
+
+/** Temporada festiva (Navidad del 1 al 25-dic y Año Nuevo del 26-dic al 6-ene, hora de Lima). En desarrollo se ve siempre. */
+export function esTemporadaNavidad(ahora: Date = new Date(), _email?: string | null, _rol?: string | null): boolean {
+  if (import.meta.env.DEV) return true;
+  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', month: 'numeric', day: 'numeric' }).formatToParts(ahora);
+  const mes = Number(partes.find((p) => p.type === 'month')?.value);
+  const dia = Number(partes.find((p) => p.type === 'day')?.value);
+  return mes === 12 || (mes === 1 && dia <= 6);
 }
 
 /** ¿Es temporada para la persona que inició sesión? (el switch solo aparece si sí). */

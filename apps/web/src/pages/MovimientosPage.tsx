@@ -23,6 +23,7 @@ import {
   esFichaAdicional,
 } from '../services/movimientosService';
 import { rutaWeb } from '../utils/rutaBase';
+import { AceboTitulo, LucesEncabezado, SaludoNavideno } from '../components/navidad/Navidad';
 
 // ─── Piezas visuales ──────────────────────────────────────────────────────────
 
@@ -743,10 +744,13 @@ export function MovimientosPage() {
   return (
     <div className="flex flex-col h-full bg-surface">
       {/* Header */}
-      <header className="px-8 py-5 bg-surface-container-lowest border-b border-outline-variant/30 flex items-center justify-between gap-4 shrink-0">
+      <header className="relative px-8 py-5 bg-surface-container-lowest border-b border-outline-variant/30 flex items-center justify-between gap-4 shrink-0">
+        <LucesEncabezado />
         <div className="min-w-0">
-          <h1 className="font-headline-md text-headline-md font-bold text-on-surface tracking-tight">
+          <h1 className="font-headline-md text-headline-md font-bold text-on-surface tracking-tight flex items-center gap-1.5">
             Movimientos de personal
+            <AceboTitulo />
+            <SaludoNavideno className="ml-1" />
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant mt-1">
             Quién atiende en cada sede. Los cambios se reflejan al instante en la agenda.

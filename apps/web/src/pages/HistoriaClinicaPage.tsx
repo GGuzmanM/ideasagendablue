@@ -44,7 +44,7 @@ import { MedidorUlcera } from '../components/historiaClinica/MedidorUlcera';
 import { FUENTE_ICONO, FUENTE_LABEL, type EventoZona } from '../utils/historialZonas';
 import { PlantillasDialog } from '../components/historiaClinica/PlantillasDialog';
 import { AceboEsquina, GorritoNavideno, LucesEncabezado, SaludoNavideno } from '../components/navidad/Navidad';
-import { useNavidadVisible } from '../stores/navidadStore';
+import { useNavidadVisible, useTematicaFestiva } from '../stores/navidadStore';
 import { ResumenPacienteDialog } from '../components/historiaClinica/ResumenPacienteDialog';
 import { ZONAS_PIE, coordZona, zonaPorId } from '../utils/zonasPie';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -2121,14 +2121,22 @@ function IndiceVistaUnica({ h }: { h: H }) {
 // 09-oct-2026: `plegable` (puntos 1, 2 y 3) agrega «Ocultar / Mostrar». Oculto = solo no se ve (CSS); el contenido
 // sigue montado, así no se pierde lo que se esté escribiendo.
 function SeccionUnica({ id, n, titulo, plegable = false, children }: { id: SeccionUnicaId; n?: number; titulo: string; plegable?: boolean; children: ReactNode }) {
-  // Modo navideño: el círculo numerado se vuelve una esfera (roja o verde, alternadas) con su gancho dorado.
+  // Modo festivo: en Navidad esferas roja/verde; en Año Nuevo medallas dorada/azul gala.
   const navidad = useNavidadVisible();
-  const esfera = navidad ? ((n ?? 0) % 2 === 0 ? 'bg-emerald-600' : 'bg-red-600') : 'bg-primary';
+  const tematica = useTematicaFestiva();
+  const esAnoNuevo = tematica === 'ano-nuevo';
+  const esfera = navidad
+    ? (esAnoNuevo ? ((n ?? 0) % 2 === 0 ? 'bg-sky-700' : 'bg-amber-500') : ((n ?? 0) % 2 === 0 ? 'bg-emerald-600' : 'bg-red-600'))
+    : 'bg-primary';
   return (
     <section id={`hc-sec-${id}`} className="scroll-mt-32 space-y-3 [&[data-plegada=si]>:not(h2)]:hidden" data-testid={`seccion-${id}`}>
       <h2 className="flex items-center gap-2.5 text-base font-bold text-on-surface">
         <span className={`relative w-7 h-7 rounded-full ${esfera} text-on-primary text-sm flex items-center justify-center shrink-0`}>
-          {navidad && <span aria-hidden className="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-1.5 rounded-sm bg-amber-400 ring-1 ring-amber-600/40" />}
+          {navidad && (
+            esAnoNuevo
+              ? <span aria-hidden className="absolute -top-1.5 left-1/2 -translate-x-1/2 text-[10px] leading-none text-amber-400 drop-shadow">✦</span>
+              : <span aria-hidden className="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-1.5 rounded-sm bg-amber-400 ring-1 ring-amber-600/40" />
+          )}
           {n ?? <span className="material-symbols-outlined text-base">{ICONO_SECCION[id] ?? 'monitor_heart'}</span>}
         </span>
         {titulo}

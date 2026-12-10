@@ -6,6 +6,7 @@ import { signToken, requireAuth, getPermisosRol, sedesDerivadasDeFicha } from '.
 import { AppError } from '../middleware/errorHandler';
 import { registrarAudit } from '../services/audit';
 import { loginLimiter, loginIpLimiter } from '../middleware/rateLimits';
+import { hoyLimaStr } from '../utils/fechaLima';
 
 const router = Router();
 
@@ -104,6 +105,8 @@ router.post('/login', loginIpLimiter, loginLimiter, async (req, res) => {
       rol: usuario.rol,
       permisos,
       sedes: sedesResp,
+      esCumpleanos: usuario.cumpleanosDia === hoyLimaStr(),
+      cumpleanosDia: usuario.cumpleanosDia,
       ...perfilClinico(usuario.profesional, permisos),
     },
   });
@@ -136,6 +139,8 @@ router.get('/me', requireAuth, async (req, res) => {
     rol: usuario.rol,
     permisos,
     sedes,
+    esCumpleanos: usuario.cumpleanosDia === hoyLimaStr(),
+    cumpleanosDia: usuario.cumpleanosDia,
     ...perfilClinico(usuario.profesional, permisos),
   });
 });

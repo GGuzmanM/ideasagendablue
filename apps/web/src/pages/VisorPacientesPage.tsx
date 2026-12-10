@@ -9,7 +9,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { useVisorPacientes, TODAS_SEDES, type FiltroVisor } from '../services/visorPacientesService';
 import { cn } from '../utils/cn';
 import { AceboEsquina, GorritoNavideno, LucesEncabezado, SaludoNavideno } from '../components/navidad/Navidad';
-import { useNavidadVisible } from '../stores/navidadStore';
+import { useNavidadVisible, useTematicaFestiva } from '../stores/navidadStore';
 
 const BTN = 'min-h-[40px] lg:min-h-0 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 disabled:opacity-50 transition-colors';
 const BTN_SEC = `${BTN} border border-outline-variant text-on-surface hover:bg-surface-container-high`;
@@ -110,6 +110,7 @@ function SelectorFechasVisor({ v }: { v: ReturnType<typeof useVisorPacientes> })
 export function VisorPacientesPage() {
   const v = useVisorPacientes();
   const navidad = useNavidadVisible();
+  const tematica = useTematicaFestiva();
 
   return (
     <div className="relative p-4 lg:p-6 space-y-4 max-w-[1200px] overflow-y-auto h-full" data-testid="visor-pacientes">
@@ -255,7 +256,7 @@ export function VisorPacientesPage() {
           <section className="relative rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4 lg:p-5">
             <AceboEsquina />
             <button onClick={() => v.setVerAtendidos(!v.verAtendidos)} className="w-full flex items-center gap-2 text-left">
-              <span className="material-symbols-outlined text-on-surface-variant">{navidad ? 'featured_seasonal_and_gifts' : 'task_alt'}</span>
+              <span className="material-symbols-outlined text-on-surface-variant">{navidad ? (tematica === 'ano-nuevo' ? 'celebration' : 'featured_seasonal_and_gifts') : 'task_alt'}</span>
               <h2 className="font-headline-sm text-headline-sm font-semibold text-on-surface flex-1">Atendidos{v.esHoy ? ' hoy' : ''} ({v.atendidos.length})</h2>
               <span className="material-symbols-outlined text-on-surface-variant">{v.verAtendidos ? 'expand_less' : 'expand_more'}</span>
             </button>

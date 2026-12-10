@@ -8,6 +8,8 @@ import { useReservaWebHabilitada } from '../../services/reservaWebService';
 import { rutaWeb } from '../../utils/rutaBase';
 import { CuentaRegresiva, EscenaPixel, Guirnalda, Gorrito, NavidadSwitch, Nieve, useTituloNavideno } from '../navidad/Navidad';
 import { useNavidadVisible } from '../../stores/navidadStore';
+import { CoronaCumple, CumpleanosGlobal, GuirnaldaCumpleanos, TarjetaCumpleanos } from '../cumpleanos/Cumpleanos';
+import { useEsCumpleanos } from '../../stores/cumpleanosStore';
 
 // Menú plegado (solo iconos): preferencia del equipo que se usa, guardada en el navegador.
 const CLAVE_PLEGADO = 'limablue-sidebar-plegado';
@@ -66,7 +68,8 @@ export function Idea1Sidebar() {
   const controles = useContadorControles();
   const [plegado, setPlegado] = useState(leerPlegado);
   const navidad = useNavidadVisible();
-  useTituloNavideno(navidad);
+  const esCumple = useEsCumpleanos();
+  useTituloNavideno(navidad && !esCumple);
   const alternar = () => { setPlegado((v) => { guardarPlegado(!v); return !v; }); };
 
   return (
@@ -76,16 +79,19 @@ export function Idea1Sidebar() {
       className={cn(
         'h-full sticky top-0 left-0 bg-[#0e4f9f] border-r border-outline-variant/20 flex flex-col py-6 z-30 shrink-0 select-none transition-[width] duration-200',
         plegado ? 'w-sidebar-collapsed px-2' : 'w-sidebar-expanded px-4',
-        navidad && 'navidad-menu',
+        (navidad || esCumple) && 'navidad-menu',
       )}
     >
-      {navidad && <><Guirnalda /><Nieve /></>}
+      <CumpleanosGlobal />
+      {esCumple ? <GuirnaldaCumpleanos /> : navidad && <><Guirnalda /><Nieve /></>}
       {/* Header / Logo + botón para plegar/desplegar */}
       <div className={cn('mb-6 flex items-center', plegado ? 'flex-col gap-2 px-0' : 'gap-2 px-3')}>
         <Link to={rutaInicio(usuario)} className={cn('flex items-center gap-3 group min-w-0', plegado ? 'justify-center' : 'flex-1')} title="Limablue Agenda">
           <div className="relative w-12 h-12 flex items-center justify-center group-hover:scale-105 transition-transform shrink-0">
             <img src={rutaWeb('/logo-login.png')} alt="Limablue" className="w-full h-full object-contain" />
-            {navidad && <Gorrito className="-top-3.5 -left-2.5 w-7 -rotate-[18deg]" />}
+            {esCumple
+              ? <CoronaCumple className="-top-3.5 -left-2 w-7 -rotate-[16deg]" />
+              : navidad && <Gorrito className="-top-3.5 -left-2.5 w-7 -rotate-[18deg]" />}
           </div>
           {!plegado && (
             <div className="min-w-0">
@@ -111,6 +117,7 @@ export function Idea1Sidebar() {
         </button>
       </div>
 
+      {esCumple && <TarjetaCumpleanos compacto={plegado} />}
       {navidad && <CuentaRegresiva compacto={plegado} />}
 
       {/* Navigation items */}
@@ -160,9 +167,10 @@ export function Idea1Sidebar() {
         {navidad && <div className="mb-2 w-full flex justify-center"><EscenaPixel compacto={plegado} /></div>}
         <div className="mb-2"><NavidadSwitch compacto={plegado} /></div>
 
-        <div className={cn('bg-white/10 rounded-2xl flex items-center border border-white/15 shadow-sm', plegado ? 'flex-col gap-1.5 p-1.5' : 'justify-between gap-2 p-3')} title={plegado ? `${usuario?.nombre ?? ''} · ${usuario?.rol ?? ''}` : undefined}>
+        <div className={cn('bg-white/10 rounded-2xl flex items-center border shadow-sm', esCumple ? 'border-amber-300/45 bg-gradient-to-r from-amber-400/15 to-white/10' : 'border-white/15', plegado ? 'flex-col gap-1.5 p-1.5' : 'justify-between gap-2 p-3')} title={plegado ? `${usuario?.nombre ?? ''} · ${usuario?.rol ?? ''}` : undefined}>
           <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-9 h-9 rounded-xl border border-white/20 bg-white/15 flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-inner">
+            <div className={cn('relative w-9 h-9 rounded-xl border flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-inner', esCumple ? 'border-amber-300/70 bg-amber-400/25' : 'border-white/20 bg-white/15')}>
+              {esCumple && <CoronaCumple className="-top-2.5 -left-1 w-5 -rotate-12" />}
               {usuario?.nombre ? usuario.nombre.split(' ').map(n => n[0]).slice(0, 2).join('') : 'AD'}
             </div>
             {!plegado && (

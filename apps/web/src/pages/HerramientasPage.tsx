@@ -8,6 +8,7 @@ import { useAuthStore } from '../stores/authStore';
 import { pacientesApi, sedesApi, serviciosApi, type Sede, type Servicio } from '../api';
 import { TiemposAtencionTool } from '../components/herramientas/TiemposAtencionTool';
 import { CreacionCitasTool } from '../components/herramientas/CreacionCitasTool';
+import { AceboTitulo, LucesEncabezado, SaludoNavideno } from '../components/navidad/Navidad';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -52,7 +53,8 @@ export function HerramientasPage() {
   return (
     <div className="flex-1 overflow-y-auto bg-slate-50 flex flex-col">
       {/* Header Superior */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between flex-shrink-0">
+      <div className="relative bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between flex-shrink-0">
+        <LucesEncabezado />
         <div className="flex items-center gap-3">
           {vista !== 'inicio' && (
             <button
@@ -74,7 +76,7 @@ export function HerramientasPage() {
             </svg>
           </div>
           <div>
-            <h1 className="text-base font-bold text-slate-900">
+            <h1 className="text-base font-bold text-slate-900 flex items-center gap-1.5">
               {vista === 'inicio'
                 ? 'Herramientas'
                 : vista === 'exportaciones'
@@ -86,6 +88,8 @@ export function HerramientasPage() {
                 : vista === 'comunicaciones'
                 ? 'Comunicaciones y Envíos'
                 : 'Configuración del Sistema'}
+              <AceboTitulo />
+              <SaludoNavideno className="ml-1" />
             </h1>
             <p className="text-xs text-slate-500">
               {vista === 'inicio'
