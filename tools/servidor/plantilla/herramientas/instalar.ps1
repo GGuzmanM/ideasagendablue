@@ -199,6 +199,38 @@ if ($ocupado.Count) {
   throw "Los puertos de la Agenda siguen ocupados por otro programa ($quien). Cierralo y vuelve a correr el instalador."
 }
 
+# ─── 3b. Limpieza inicial de logs antiguos (retención por defecto: 20 días) ───
+$retDias = 20
+if ($cfg.Contains('LOGS_RETENCION_DIAS') -and $cfg['LOGS_RETENCION_DIAS'] -match '^\d+$') {
+  $retDias = [int]$cfg['LOGS_RETENCION_DIAS']
+}
+$dirLogs = Join-Path $DATOS 'logs'
+if ($retDias -gt 0 -and (Test-Path -LiteralPath $dirLogs)) {
+  $hoyLima = [DateTime]::UtcNow.AddHours(-5).Date
+  $limiteFecha = $hoyLima.AddDays(-$retDias)
+  $borradosLog = 0
+  $bytesLog = [int64]0
+  foreach ($f in @(Get-ChildItem -LiteralPath $dirLogs -File -ErrorAction SilentlyContinue)) {
+    if ($f.Name -match '^agenda-(\d{4}-\d{2}-\d{2})\.log(?:\.gz)?$') {
+      try {
+        $fechaArch = [DateTime]::ParseExact($Matches[1], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+        if ($fechaArch -lt $limiteFecha) {
+          $tam = $f.Length
+          Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop
+          $borradosLog++
+          $bytesLog += $tam
+        }
+      } catch { }
+    }
+  }
+  if ($borradosLog -gt 0) {
+    $mbLib = [math]::Round($bytesLog / 1MB, 1)
+    Ok ("Logs antiguos limpiados: {0} archivo(s) (> {1} dias), {2} MB liberados." -f $borradosLog, $retDias, $mbLib)
+  } else {
+    Ok ("Logs al dia (retencion automatica: {0} dias)." -f $retDias)
+  }
+}
+
 # ─── 4. Base de datos: carga del respaldo (solo en una base vacía) y migraciones ─
 Titulo 'Base de datos'
 if ($nueva -and $respaldo) {

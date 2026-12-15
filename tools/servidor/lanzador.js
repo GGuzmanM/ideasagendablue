@@ -45,12 +45,24 @@ process.on('exit', () => {
   pendientes.clear();
 });
 
+let fechaUltimoLog = '';
+let limpiezaLista = false;
+function fechaLima(ahora = new Date()) {
+  return new Date(ahora.getTime() - 5 * 3600_000).toISOString().slice(0, 10);
+}
+
 function log(origen, texto) {
   const ahora = new Date();
   const lima = new Date(ahora.getTime() - 5 * 3600_000).toISOString();
+  const dia = lima.slice(0, 10);
   const linea = `${lima.slice(0, 19).replace('T', ' ')} [${origen}] ${String(texto).trimEnd()}\n`;
-  const archivo = path.join(DIR_LOGS, `agenda-${lima.slice(0, 10)}.log`);
+  const archivo = path.join(DIR_LOGS, `agenda-${dia}.log`);
   pendientes.set(archivo, (pendientes.get(archivo) ?? '') + linea);
+  // Al cambiar de día (hora Lima) dispara limpieza de logs antiguos una sola vez.
+  if (limpiezaLista && fechaUltimoLog && fechaUltimoLog !== dia) {
+    setImmediate(limpiarLogsAntiguos);
+  }
+  fechaUltimoLog = dia;
   // Como tarea de Windows nadie lee la consola: solo se escribe ahí cuando hay una terminal (arranque a mano).
   if (process.stdout.isTTY) process.stdout.write(linea);
 }
@@ -65,6 +77,82 @@ const API_PUERTO = Number(cfg.PORT) || 3002;
 const WEB_PUERTO = Number(cfg.WEB_PUERTO) || 5180;
 const API = `http://127.0.0.1:${API_PUERTO}`;
 const enConfig = (p) => (p && !path.isAbsolute(p) ? path.join(DATOS, 'config', p) : p);
+
+// ── retención automática de logs ─────────────────────────────────────────────────
+// 15-dic-2026: elimina archivos diarios `agenda-YYYY-MM-DD.log` más antiguos que LOGS_RETENCION_DIAS (por defecto 20 días)
+// y aplica un tope de seguridad por tamaño total (LOGS_MAX_MB, por defecto 500 MB) sin tocar nunca el archivo del día actual.
+const LOGS_RETENCION_DIAS = cfg.LOGS_RETENCION_DIAS !== undefined ? Math.max(0, Number(cfg.LOGS_RETENCION_DIAS) || 0) : 20;
+const LOGS_MAX_MB = cfg.LOGS_MAX_MB !== undefined ? Math.max(0, Number(cfg.LOGS_MAX_MB) || 0) : 500;
+const RE_LOG_DIARIO = /^agenda-(\d{4}-\d{2}-\d{2})\.log(?:\.gz)?$/;
+
+function limpiarLogsAntiguos() {
+  if (LOGS_RETENCION_DIAS === 0 && LOGS_MAX_MB === 0) return;
+  try {
+    const hoyStr = fechaLima();
+    const hoyMs = Date.parse(`${hoyStr}T00:00:00Z`);
+    const limiteMs = LOGS_RETENCION_DIAS > 0 ? hoyMs - LOGS_RETENCION_DIAS * 86_400_000 : -Infinity;
+
+    const archivos = [];
+    for (const nombre of fs.readdirSync(DIR_LOGS)) {
+      const m = RE_LOG_DIARIO.exec(nombre);
+      if (!m) continue;
+      const fechaStr = m[1];
+      if (fechaStr >= hoyStr) continue; // nunca borra el log activo de hoy
+      const ruta = path.join(DIR_LOGS, nombre);
+      try {
+        const st = fs.statSync(ruta);
+        if (!st.isFile()) continue;
+        archivos.push({ nombre, ruta, fechaMs: Date.parse(`${fechaStr}T00:00:00Z`), tam: st.size });
+      } catch { /* pudo desaparecer */ }
+    }
+
+    let borrados = 0;
+    let bytesLiberados = 0;
+    const restantes = [];
+
+    // 1) Por antigüedad (> LOGS_RETENCION_DIAS días)
+    for (const f of archivos) {
+      if (LOGS_RETENCION_DIAS > 0 && f.fechaMs < limiteMs) {
+        try {
+          fs.unlinkSync(f.ruta);
+          borrados += 1;
+          bytesLiberados += f.tam;
+        } catch { /* ocupado por otro proceso */ }
+      } else {
+        restantes.push(f);
+      }
+    }
+
+    // 2) Tope de seguridad por tamaño total (borra primero los más antiguos)
+    if (LOGS_MAX_MB > 0) {
+      const topeBytes = LOGS_MAX_MB * 1024 * 1024;
+      let totalBytes = restantes.reduce((acc, f) => acc + f.tam, 0);
+      if (totalBytes > topeBytes) {
+        restantes.sort((a, b) => a.fechaMs - b.fechaMs);
+        for (const f of restantes) {
+          if (totalBytes <= topeBytes) break;
+          try {
+            fs.unlinkSync(f.ruta);
+            totalBytes -= f.tam;
+            borrados += 1;
+            bytesLiberados += f.tam;
+          } catch { /* ocupado */ }
+        }
+      }
+    }
+
+    if (borrados > 0) {
+      const mb = (bytesLiberados / (1024 * 1024)).toFixed(1);
+      log('servidor', `Limpieza de logs: ${borrados} archivo(s) antiguos eliminados (${mb} MB liberados; retención ${LOGS_RETENCION_DIAS} días).`);
+    }
+  } catch (e) {
+    log('servidor', `No se pudo limpiar logs antiguos (${e.message}).`);
+  }
+}
+
+limpiezaLista = true;
+limpiarLogsAntiguos();
+setInterval(limpiarLogsAntiguos, 12 * 3600_000).unref();
 
 // ─── API (proceso hijo) ──────────────────────────────────────────────────────────
 // Si la tarea se detuvo de golpe, un API viejo pudo quedar vivo ocupando el puerto: se cierra. Vale también para un API
@@ -89,6 +177,8 @@ function levantarApi() {
       ...process.env, ...cfg,
       ENV_FILE, NODE_ENV: cfg.NODE_ENV || 'production', PORT: String(API_PUERTO),
       UPLOADS_DIR: cfg.UPLOADS_DIR || path.join(DATOS, 'uploads'),
+      LOGS_DIR: DIR_LOGS,
+      RESPALDOS_LOG: path.join(DATOS, 'respaldos', 'respaldos.log'),
       TRUST_PROXY: cfg.TRUST_PROXY || 'loopback',
     },
     stdio: ['ignore', 'pipe', 'pipe'],

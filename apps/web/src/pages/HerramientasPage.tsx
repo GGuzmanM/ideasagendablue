@@ -237,17 +237,20 @@ export function HerramientasPage() {
                     ⚙️
                   </div>
                   <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">
-                    2 Herramientas
+                    {esAdmin ? '3 Herramientas' : '1 Herramienta'}
                   </span>
                 </div>
                 <p className="text-xxs font-semibold text-slate-400 uppercase tracking-wider mb-1">Reglas del Sistema</p>
                 <h3 className="text-base font-bold text-slate-900 mb-2">Configuración del Sistema</h3>
                 <p className="text-xs text-slate-500 mb-4 leading-relaxed">
-                  Bloques combinados de servicios en agenda y firma de saldos de paquetes migrados.
+                  {esAdmin
+                    ? 'Bloques combinados de agenda, conciliación Genexis y descarga de logs técnicos del servidor.'
+                    : 'Bloques combinados de servicios en agenda y configuración avanzada.'}
                 </p>
                 <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Bloques Combinados</span>
                   {esAdmin && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Conciliación Genexis</span>}
+                  {esAdmin && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Logs Servidor</span>}
                 </div>
               </button>
             )}
@@ -464,7 +467,7 @@ export function HerramientasPage() {
       {/* Hub 5: Configuración del Sistema */}
       {vista === 'config_sistema' && (
         <div className="flex-1 p-8 max-w-5xl">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <button
               onClick={() => navigate('/herramientas/combinaciones')}
               className="bg-white border border-slate-200 rounded-2xl p-6 text-left hover:shadow-lg transition-all hover:border-violet-300 group"
@@ -485,6 +488,20 @@ export function HerramientasPage() {
                 </div>
                 <h3 className="font-bold text-slate-900 text-base mb-1">Conciliación Genexis</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">Aprobación de saldos de apertura migrados del sistema anterior.</p>
+              </button>
+            )}
+            {esAdmin && (
+              <button
+                onClick={() => navigate('/herramientas/logs-servidor')}
+                className="bg-white border border-slate-200 rounded-2xl p-6 text-left hover:shadow-lg transition-all hover:border-rose-300 group"
+              >
+                <div className="w-12 h-12 rounded-xl bg-slate-800 text-white text-2xl grid place-items-center mb-4 group-hover:scale-105 transition-transform">
+                  🛠️
+                </div>
+                <h3 className="font-bold text-slate-900 text-base mb-1">Logs del Servidor</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Revisa errores, peticiones lentas y descarga los archivos diarios del servidor sin entrar por RDP.
+                </p>
               </button>
             )}
           </div>

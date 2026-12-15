@@ -111,7 +111,7 @@ DONDE ESTA CADA COSA
 - Configuracion:       C:\ProgramData\Limablue Agenda\config\agenda.env   (claves: solo administradores).
 - Archivos subidos:    C:\ProgramData\Limablue Agenda\uploads   (fotos clinicas, consentimientos, comprobantes).
 - Respaldos:           C:\ProgramData\Limablue Agenda\respaldos  (+ copia en el NAS).
-- Logs:                C:\ProgramData\Limablue Agenda\logs   (uno por dia)  ->  "Ver logs.bat"
+- Logs:                C:\ProgramData\Limablue Agenda\logs   (uno por dia; limpieza automatica a los 20 dias, configurable con LOGS_RETENCION_DIAS y LOGS_MAX_MB en agenda.env)  ->  "Ver logs.bat"
 
 
 OTRAS ACCIONES

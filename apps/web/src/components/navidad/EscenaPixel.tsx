@@ -1075,7 +1075,165 @@ export function SquirtlePixel({ lado = 2, className }: { lado?: number; classNam
 export const TortugaPixel = SquirtlePixel;
 
 // ============================================================================
-// 10. ESCENA INTERACTIVA Y PERSONAJE PREDETERMINADO
+// 10. ESPÍRITU DE LA TORMENTA (Sprite clásico 38x32 en pose 3/4 con rayo y orbe rubí)
+// ============================================================================
+const COLORES_STORM: Record<string, string> = {
+  k: '#070b14', // Contorno azul noche profundo
+  // Sombrero oscuro y pelaje/acero azulado
+  H: '#bfdbfe', // Brillo hielo-plata del borde del sombrero y pelaje
+  h: '#60a5fa', // Azul acero brillo del sombrero y armadura
+  N: '#1e3a8a', // Azul marino profundo (sombra túnica / sombrero)
+  n: '#0f172a', // Sombra muy oscura (interior sombrero / pantalones / bigote)
+  m: '#1e293b', // Azul pizarra oscuro (pliegues pantalón / sombra acero)
+  // Piel espíritu cian eléctrico y manos cargadas
+  W: '#ffffff', // Blanco eléctrico puro (ojos, sonrisa, núcleo rayo)
+  Q: '#a5f3fc', // Cian hielo ultra brillante (palmas, frente, aura)
+  C: '#22d3ee', // Piel espíritu cian vivo
+  c: '#0891b2', // Piel sombra cian
+  E: '#38bdf8', // Rayo azul eléctrico brillante
+  // Orbe rubí central, cuentas rojas y faja trenzada
+  P: '#fca5a5', // Brillo especular rubí
+  R: '#ef4444', // Rojo rubí vivo
+  r: '#b91c1c', // Rojo carmesí medio
+  d: '#7f1d1d', // Rojo sombra profundo
+  // Acero plateado, pelaje y armadura
+  A: '#e2e8f0', // Plata / pelaje blanco-hielo luz
+  a: '#94a3b8', // Acero plateado medio
+  s: '#475569', // Acero sombra
+  // Túnica azul rey
+  B: '#2563eb', // Túnica azul rey brillante
+  b: '#1d4ed8', // Túnica azul intenso
+  G: '#f59e0b', // Detalle bronce/oro sutil en brazalete
+};
+
+const STORM_BASE = [
+  '.............kk.......................', // 00: Punta superior del sombrero
+  '............kHhk......................', // 01: Cresta cónica superior
+  '..........kkHhhHkk....................', // 02: Corona del sombrero con filo plata
+  '........kkHHhNNhHHkk..................', // 03: Parte alta del ala ancha
+  '......kkHHhNNNNNNhHHkk................', // 04: Ala amplia con textura azul-plata
+  '.....kHhhNNnnnnnnNNhhHk...............', // 05: Sombra interior del sombrero
+  '.....kHNnnkcCQCCcknnNHk...............', // 06: Frente cian + sombra cejas bajo el ala
+  '......kNnnkCWCCWCknnNk......k..k......', // 07: Ojos eléctricos 3/4 + puntas dedos der
+  '......kNnnkCQnnQCknnNk.....kQkkQk.....', // 08: Pómulos cian + bigote fino + dedos der
+  '.......kNnkCnWWWCknNk.....kQQWWQQk....', // 09: Gran sonrisa pícara + palma derecha luz
+  '....kk..kNkkcCnnCknk.....kCQWWWWQCk...', // 10: Dedos izq + barbilla cian con perilla + mano der
+  '...kQkk.kAkhkkcckkhAk...kCCQQWWQQCk...', // 11: Dedos izq + puntas metálicas hombreras + luz
+  '..kQWQkkAhBBkRdkRkBBhAkkACCQQQQQCk....', // 12: Mano izq cargada + hombreras púas + cuentas rojas
+  '..kWWQkkBBBBkRrrRkBBBaBkBsBkkCCCCk....', // 13: Palma izq + brazo conectado + collar rubí + hombro der
+  '..kQQCkNNBBBkBddBkaBBBBkGBBBkBBkk.....', // 14: Mano izq + antebrazo azul + pecho + brazal oro
+  '...kCCkNNBBBsaAAasBBBBBkGBBBBBk.......', // 15: Muñeca conectada + pecho armadura + aro superior orbe
+  '...kNNk.kBBBaARRRAaBBhBBkaBBBBk.......', // 16: Codo azul oscuro + parte superior del orbe rubí
+  '....kk..kBBaARPWPRRaBhBBkBBkk.........', // 17: Torso robusto + destello blanco del orbe rubí
+  '........kBBkARRPRRraBBhBBk............', // 18: Gran orbe rubí redondo en marco plateado
+  '.......kBBBkARRRRrrasBBBBsk...........', // 19: Centro rojo profundo del orbe + costado armadura
+  '.......kNBBkaRrrrrasNBBBBsk...........', // 20: Parte inferior del orbe + correa oscura
+  '......kNNBBkssaAAassNBBBBak...........', // 21: Base redondeada del aro metálico del orbe
+  '.....kAAaBBkBBddBBBNBBaAAk............', // 22: Pelaje blanco-hielo borde abrigo + inicio faja
+  '....kAAaNBkBdrdrkNBBNaAAk.............', // 23: Ribete pelaje lateral + trenza roja cayendo
+  '....kkNmmNkdrdrdkmNmmNkk..............', // 24: Pantalón marcial ancho y plegado + faja roja
+  '.....kNBBmkdrdrk.kmBBNmk..............', // 25: Rodillas firmes flexionadas con pliegue azul + trenza
+  '.....kNmmNk.kdrk.kmNBmmk..............', // 26: Muslo/espinilla sólida en zancada + punta faja
+  '.....kmNNmk..kk...kmNmmmk.............', // 27: Pantorrilla robusta en postura de poder
+  '.....kaAAak........kaAAak.............', // 28: Tobilleras / grebas metálicas plateadas
+  '....kmmNnnk........kmmNnnk............', // 29: Botas marciales anchas con detalle azul
+  '....kAnnnnk........knnnnAk............', // 30: Punteras reforzadas con acero
+  '....kkkkkkk........kkkkkkk............', // 31: Base sólida y equilibrada en el suelo
+];
+
+const STORM_RAYOS_1 = [
+  { fila: 0,  mapa: '..................................EEW.' },
+  { fila: 1,  mapa: '.................................EWW..' },
+  { fila: 2,  mapa: '..............................EEEW....' },
+  { fila: 3,  mapa: '.............................EWQQ.....' },
+  { fila: 4,  mapa: '.............................EWE...EW.' },
+  { fila: 5,  mapa: '............................EWW...EW..' },
+  { fila: 6,  mapa: '...........................EWQ..EEW...' },
+  { fila: 7,  mapa: '...........................EQ...E.....' },
+  { fila: 8,  mapa: '..EW..................................' },
+  { fila: 9,  mapa: '.EW.........................E.........' },
+  { fila: 10, mapa: '.W................................E...' },
+  { fila: 11, mapa: 'E..................................W..' },
+  { fila: 12, mapa: 'W..................................E..' },
+  { fila: 13, mapa: '.E....................................' },
+  { fila: 14, mapa: '.W....................................' },
+];
+
+const STORM_RAYOS_2 = [
+  { fila: 0,  mapa: '...............................EEW....' },
+  { fila: 1,  mapa: '..............................EWW....W' },
+  { fila: 2,  mapa: '.............................EWE....EW' },
+  { fila: 3,  mapa: '............................EWQ...EEW.' },
+  { fila: 4,  mapa: '...........................EWW...EW...' },
+  { fila: 5,  mapa: '............................EQ..E.....' },
+  { fila: 6,  mapa: '...........................EWW........' },
+  { fila: 7,  mapa: '..........................EW..........' },
+  { fila: 8,  mapa: '...E...............................E..' },
+  { fila: 9,  mapa: '..W.................................W.' },
+  { fila: 10, mapa: 'EW..................................E.' },
+  { fila: 11, mapa: '.E....................................' },
+  { fila: 12, mapa: '.W.................................E..' },
+  { fila: 13, mapa: 'E...................................W.' },
+  { fila: 14, mapa: '..E...................................' },
+];
+
+export function StormPixel({ lado = 2, className }: { lado?: number; className?: string }) {
+  const ancho = Math.max(...STORM_BASE.map((f) => f.length));
+  const alto = STORM_BASE.length;
+
+  return (
+    <svg
+      aria-hidden
+      width={ancho * lado}
+      height={alto * lado}
+      viewBox={`0 0 ${ancho} ${alto}`}
+      shapeRendering="crispEdges"
+      className={className}
+    >
+      {STORM_BASE.flatMap((fila, y) => [...fila].map((c, x) => {
+        if (c === '.') return null;
+        return (
+          <rect
+            key={`storm-base-${x}-${y}`}
+            x={x} y={y} width={1} height={1}
+            fill={COLORES_STORM[c]}
+          />
+        );
+      }))}
+
+      <g className="navidad-ojos-abiertos">
+        {STORM_RAYOS_1.flatMap(({ fila, mapa }) => [...mapa].map((c, x) => {
+          if (c === '.') return null;
+          return (
+            <rect
+              key={`storm-r1-${x}-${fila}`}
+              x={x} y={fila} width={1} height={1}
+              fill={COLORES_STORM[c]}
+            />
+          );
+        }))}
+      </g>
+
+      <g className="navidad-ojos-cerrados">
+        {STORM_RAYOS_2.flatMap(({ fila, mapa }) => [...mapa].map((c, x) => {
+          if (c === '.') return null;
+          return (
+            <rect
+              key={`storm-r2-${x}-${fila}`}
+              x={x} y={fila} width={1} height={1}
+              fill={COLORES_STORM[c]}
+            />
+          );
+        }))}
+      </g>
+    </svg>
+  );
+}
+
+export const TormentaPixel = StormPixel;
+
+// ============================================================================
+// 11. ESCENA INTERACTIVA Y PERSONAJE PREDETERMINADO
 // ============================================================================
 
 export type Seccion = 'dech' | 'dasan' | 'gaman' | 'jaruiz' | 'institucional' | 'dasirvas';
@@ -1169,6 +1327,7 @@ export function EscenaPixel({ compacto = false }: { compacto?: boolean }) {
 
   let mascota: ReactNode = null;
   if (personaje === 'crash') mascota = <CrashPixel lado={2} />;
+  else if (personaje === 'storm') mascota = <StormPixel lado={1.85} />;
   else if (personaje === 'mapache') mascota = <MapachePixel lado={2} />;
   else if (personaje === 'squirtle') mascota = <SquirtlePixel lado={2} />;
   else if (personaje === 'harry') mascota = <HarryPixel lado={2} />;

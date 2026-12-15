@@ -32,6 +32,7 @@ import { MembresiasPage } from './pages/herramientas/MembresiasPage';
 import { MembresiasVendidasPage } from './pages/herramientas/MembresiasVendidasPage';
 import { DiasEspecialesPage } from './pages/herramientas/DiasEspecialesPage';
 import { ConciliacionPage } from './pages/herramientas/ConciliacionPage';
+import { LogsServidorPage } from './pages/herramientas/LogsServidorPage';
 import { RecordatoriosPanel } from './pages/herramientas/RecordatoriosPanel';
 import { BaroSolicitudPage } from './pages/herramientas/BaroSolicitudPage';
 import { CombinacionesPage } from './pages/herramientas/CombinacionesPage';
@@ -147,6 +148,7 @@ export default function App() {
         <Route path="/herramientas/membresias-vendidas" element={<RequirePermiso permiso="membresias.gestionar"><MembresiasVendidasPage /></RequirePermiso>} />
         <Route path="/herramientas/dias-especiales" element={<RequirePermiso permiso="horarios.editar"><DiasEspecialesPage /></RequirePermiso>} />
         <Route path="/herramientas/conciliacion" element={<RequirePermiso permiso="config.editar"><ConciliacionPage /></RequirePermiso>} />
+        <Route path="/herramientas/logs-servidor" element={<RequirePermiso permiso="config.editar"><LogsServidorPage /></RequirePermiso>} />
         <Route path="/herramientas/recordatorios" element={<RequirePermiso permiso="comunicaciones.gestionar"><RecordatoriosPanel /></RequirePermiso>} />
         <Route path="/herramientas/baro-solicitud" element={<RequirePermiso permiso="movimientos.editar"><BaroSolicitudPage /></RequirePermiso>} />
         <Route path="/herramientas/combinaciones" element={<RequirePermiso permiso="config.editar"><CombinacionesPage /></RequirePermiso>} />

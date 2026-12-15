@@ -74,3 +74,10 @@ if ($copia) {
   } catch { Log "AVISO: no se pudo copiar a $copia ($($_.Exception.Message)). El respaldo local si quedo." }
 }
 Log 'Listo.'
+# Evita que respaldos.log crezca indefinidamente: conserva las últimas 1000 líneas (~100 KB).
+try {
+  if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -gt 200KB) {
+    $ultimas = @(Get-Content -LiteralPath $log -Tail 1000 -Encoding UTF8)
+    Set-Content -LiteralPath $log -Value $ultimas -Encoding UTF8
+  }
+} catch { }

@@ -12,6 +12,7 @@ import {
   CrashPixel,
   MapachePixel,
   SquirtlePixel,
+  StormPixel,
   PixelesArbol,
   PixelesAnoNuevo,
   ARBOL,
@@ -111,6 +112,14 @@ const OPCIONES: OpcionPersonaje[] = [
     subtitulo: 'Actitud cool con lentes en punta',
     descripcion: 'Estilo clásico con caparazón brillante y gafas negras bien anchas.',
     render: (lado) => <SquirtlePixel lado={lado} />,
+    esRecomendado: () => false,
+  },
+  {
+    id: 'storm',
+    nombre: 'Espíritu de la Tormenta',
+    subtitulo: 'Maestro clásico del rayo y la electricidad',
+    descripcion: 'Sombrero cónico azul acero, gran orbe rubí en el pecho, túnica con pelaje y rayo animado.',
+    render: (lado) => <StormPixel lado={lado * 0.88} />,
     esRecomendado: () => false,
   },
   {
