@@ -49,9 +49,24 @@ export function usePermisosData(overrideSedeId?: string) {
 
   // Formulario — se puede bloquear a uno o VARIOS profesionales a la vez.
   const [profesionalIds, setProfesionalIds] = useState<string[]>([]);
-  const [desde, setDesde] = useState('09:00');
+  const [desde, setDesdeRaw] = useState('09:00');
   const [hasta, setHasta] = useState('13:00');
   const [motivo, setMotivo] = useState('');
+
+  // Al cambiar «Desde», si «Hasta» queda menor o igual, se ajusta automáticamente a una hora válida
+  // posterior (+1h si cabe, si no el siguiente slot). Sin esto, el <select> de «Hasta» mostraba
+  // visualmente la primera opción filtrada mientras el estado seguía con un valor viejo (ej. 13:00),
+  // dejando `rangoOk = false` y el botón de bloqueo deshabilitado aunque en pantalla se viera bien.
+  const setDesde = (nuevaHora: string) => {
+    setDesdeRaw(nuevaHora);
+    setHasta((prevHasta) => {
+      if (prevHasta > nuevaHora) return prevHasta;
+      const posteriores = HORAS_PERMISOS.filter((h) => h > nuevaHora);
+      if (posteriores.length === 0) return prevHasta;
+      // Preferir +1 hora (índice 1 en pasos de 30 min) si existe, o +30 min (índice 0).
+      return posteriores[1] ?? posteriores[0];
+    });
+  };
 
   // Vacaciones: rango de fechas.
   const [vacInicio, setVacInicio] = useState<string>(hoyISO());
@@ -99,6 +114,13 @@ export function usePermisosData(overrideSedeId?: string) {
 
   const sedeId = sedeSelId || sedes[0]?.id || '';
   const sedeActual = sedes.find((s) => s.id === sedeId);
+
+  // Al cambiar de sede, limpiar la selección de profesionales y conflictos previos para no arrastrar
+  // IDs huérfanos de otra sede que no aparecen en la lista visible.
+  useEffect(() => {
+    setProfesionalIds([]);
+    setCitasConflicto([]);
+  }, [sedeId]);
 
   // Profesionales elegibles
   const { data: profesionales = [] } = useQuery({
@@ -361,13 +383,20 @@ export function usePermisosData(overrideSedeId?: string) {
     setPacientesAfectados(null);
     if (optId === 'enfermedad') {
       setProfesionalIds((prev) => prev.slice(0, 1));
-      setDesde('08:00');
+      setDesdeRaw('08:00');
       setHasta('20:00');
       if (!motivo.trim()) setMotivo('Enfermedad');
     }
     if (optId === 'reunion') {
-      const one = sedes.find((s) => s.nombre === 'One');
-      if (one) setSedeSelId(one.id);
+      // Solo cambia la pestaña de sede cuando PermisosPage maneja sus propias tabs; si la sede
+      // viene controlada desde HorariosRestriccionesPage (`overrideSedeId`), respetarla para no
+      // desincronizar el selector superior al volver a otro modo.
+      if (!overrideSedeId) {
+        const one = sedes.find((s) => s.nombre === 'One');
+        if (one) setSedeSelId(one.id);
+      }
+    } else if (overrideSedeId && sedeSelId !== overrideSedeId) {
+      setSedeSelId(overrideSedeId);
     }
     if (optId === 'vacaciones') {
       if (!motivo.trim() || motivo.trim() === 'Enfermedad') setMotivo('Vacaciones');
@@ -395,6 +424,33 @@ export function usePermisosData(overrideSedeId?: string) {
           : modo === 'enfermedad'
           ? profesionalIds.length === 1 && fechasOk
           : profesionalIds.length > 0 && motivo.trim().length >= 3 && fechasOk);
+
+  // Razón legible cuando el botón está deshabilitado (evita confusión silenciosa al usuario).
+  const razonInvalido = useMemo(() => {
+    if (valido) return null;
+    if (modo === 'vacaciones') {
+      if (profesionalIds.length === 0) return 'Selecciona al menos un profesional';
+      if (!vacRangoOk) return 'Elige un rango de fechas válido';
+      if (motivo.trim().length < 3) return 'Escribe un motivo (mín. 3 caracteres)';
+      if (vacPreview.isFetching) return 'Verificando disponibilidad…';
+      if (vacPreview.data && !vacPreview.data.ok) return 'Hay citas en el rango elegido';
+      return 'Completa los datos para continuar';
+    }
+    if (!rangoOk) return 'La hora "Hasta" debe ser mayor que "Desde"';
+    if (modo === 'reunion') {
+      if (motivo.trim().length < 3) return 'Escribe el texto de la reunión (mín. 3 caracteres)';
+      return null;
+    }
+    if (modo === 'enfermedad') {
+      if (profesionalIds.length !== 1) return 'Selecciona al profesional';
+      if (!fechasOk) return diasRango > 31 ? 'Máximo 31 días por reporte' : 'Revisa las fechas';
+      return null;
+    }
+    if (profesionalIds.length === 0) return 'Selecciona al menos un profesional';
+    if (motivo.trim().length < 3) return 'Escribe un motivo (mín. 3 caracteres)';
+    if (!fechasOk) return 'Revisa el rango de fechas';
+    return null;
+  }, [valido, modo, profesionalIds.length, vacRangoOk, motivo, vacPreview.isFetching, vacPreview.data, rangoOk, fechasOk, diasRango]);
 
   const enviando =
     crearMut.isPending ||
@@ -463,6 +519,7 @@ export function usePermisosData(overrideSedeId?: string) {
     vacPreview,
     vacRangoOk,
     valido,
+    razonInvalido,
     enviando,
     enviar,
     eliminarMut,

@@ -59,6 +59,7 @@ export function PermisosPage({
     vacPreview,
     vacRangoOk,
     valido,
+    razonInvalido,
     enviando,
     enviar,
     eliminarMut,
@@ -310,7 +311,6 @@ export function PermisosPage({
                           return (
                             <label
                               key={p.id}
-                              onClick={() => toggleProf(p.id)}
                               className={cn(
                                 'flex items-center gap-3 p-2.5 rounded-lg cursor-pointer transition-colors border',
                                 marcado
@@ -321,7 +321,7 @@ export function PermisosPage({
                               <input
                                 type="checkbox"
                                 checked={marcado}
-                                onChange={() => {}} // handled by row onClick
+                                onChange={() => toggleProf(p.id)}
                                 className="w-4 h-4 rounded text-primary border-outline-variant focus:ring-primary/20 cursor-pointer"
                               />
                               <div
@@ -626,35 +626,45 @@ export function PermisosPage({
                     ) : null)}
 
                   {/* Main Action Button */}
-                  <div className="flex items-center justify-end gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => navigate('/herramientas')}
-                      className="px-6 py-2.5 rounded-xl border border-outline-variant/70 text-on-surface font-body-md font-semibold hover:bg-surface-container-low transition-colors cursor-pointer"
-                    >
-                      Cancelar
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={enviar}
-                      disabled={!valido || enviando}
-                      style={
-                        modo === 'enfermedad'
-                          ? { backgroundColor: '#d97706' }
-                          : undefined
-                      }
-                      className={cn(
-                        'px-6 py-2.5 rounded-xl font-body-md font-bold text-white shadow-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
-                        modo === 'reunion'
-                          ? 'bg-emerald-600 hover:bg-emerald-700'
-                          : modo === 'enfermedad'
-                          ? 'hover:opacity-90'
-                          : modo === 'vacaciones'
-                          ? 'bg-teal-600 hover:bg-teal-700'
-                          : 'bg-rose-600 hover:bg-rose-700',
+                  <div className="flex items-center justify-between gap-3 pt-2 flex-wrap">
+                    <div className="min-w-0">
+                      {!valido && !enviando && razonInvalido && (
+                        <p className="text-xs text-on-surface-variant flex items-center gap-1.5" data-testid="permiso-razon-invalido">
+                          <span className="material-symbols-outlined text-sm text-amber-600">info</span>
+                          <span>{razonInvalido}</span>
+                        </p>
                       )}
-                    >
+                    </div>
+                    <div className="flex items-center gap-3 ml-auto">
+                      <button
+                        type="button"
+                        onClick={() => navigate('/herramientas')}
+                        className="px-6 py-2.5 rounded-xl border border-outline-variant/70 text-on-surface font-body-md font-semibold hover:bg-surface-container-low transition-colors cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={enviar}
+                        disabled={!valido || enviando}
+                        title={!valido && razonInvalido ? razonInvalido : undefined}
+                        style={
+                          modo === 'enfermedad'
+                            ? { backgroundColor: '#d97706' }
+                            : undefined
+                        }
+                        className={cn(
+                          'px-6 py-2.5 rounded-xl font-body-md font-bold text-white shadow-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed',
+                          modo === 'reunion'
+                            ? 'bg-emerald-600 hover:bg-emerald-700'
+                            : modo === 'enfermedad'
+                            ? 'hover:opacity-90'
+                            : modo === 'vacaciones'
+                            ? 'bg-teal-600 hover:bg-teal-700'
+                            : 'bg-rose-600 hover:bg-rose-700',
+                        )}
+                      >
                       <span className="material-symbols-outlined text-[20px]">
                         {modo === 'reunion'
                           ? 'groups'
@@ -684,6 +694,7 @@ export function PermisosPage({
                             }`}
                       </span>
                     </button>
+                    </div>
                   </div>
 
                   {/* Conflict list */}
