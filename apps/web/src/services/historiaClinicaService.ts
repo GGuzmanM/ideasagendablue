@@ -21,7 +21,7 @@ import {
   usePlantillas, TIPO_LESION_LABEL, PIE_LABEL, type PlantillaClinica, type TipoPlantilla, type CamposMarca, type VistaSilueta, atencionKey, COLOR_LESION, useHistorialPodograma,
   type ControlEntrada, type NotaErp,
 } from '../api/historiaClinica';
-import { recetasApi, verRecetaPdf, imprimirReceta, useRecetasPaciente, favoritasKey, type ItemEntrada, type TipoDocumentoReceta, type RecetaCompleta, type TipoItemReceta } from '../api/recetas';
+import { recetasApi, verRecetaPdf, imprimirReceta, useRecetasPaciente, favoritasKey, type ItemEntrada, type ItemQuitadoEntrada, type MotivoClinico, type TipoDocumentoReceta, type RecetaCompleta, type TipoItemReceta } from '../api/recetas';
 import { useTratamientosDiagnostico, type Cie10Item, type MedicamentoItem, type TratamientoDiagnostico } from '../api/catalogos';
 import { useDictado, anexarDictado } from '../hooks/useDictado';
 import { useDictadoConsulta } from '../hooks/useDictadoConsulta';
@@ -596,7 +596,20 @@ export function useAntecedentesAlergias(pacienteId: string | undefined) {
 }
 
 // ─── Emitir receta médica / indicaciones ─────────────────────────────────────
-export interface ItemBorrador extends ItemEntrada { key: string; etiqueta: string; requiereReceta?: boolean }
+export interface ItemBorrador extends ItemEntrada {
+  key: string;
+  etiqueta: string;
+  requiereReceta?: boolean;
+  tratamientoDiagnosticoId?: string | null;
+  esPredeterminado?: boolean;
+  grupoClave?: string | null;
+  pendienteCodigo?: string | null;
+  pendienteNota?: string | null;
+}
+
+export type MotivoPendienteReceta =
+  | { tipo: 'QUITADO'; item: ItemBorrador }
+  | { tipo: 'SIN_TRATAMIENTO_ORAL'; tratamiento: TratamientoDiagnostico; grupoClave: string };
 
 export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: TipoDocumentoReceta, recetaAEditar: RecetaCompleta | null = null) {
   const invalidar = useInvalidarHistoriaClinica();
@@ -647,26 +660,222 @@ export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: T
   const { data: tratamientosDx = [], isLoading: cargandoTratamientosDx } = useTratamientosDiagnostico(dxActivo);
   /** En Indicaciones podológicas no van fármacos de receta (el servidor también lo rechaza). */
   const tratamientoPermitido = (t: TratamientoDiagnostico) => esReceta || t.tipo !== 'MEDICAMENTO_RX';
+
+  const construirItemDesdeTratamiento = (
+    t: TratamientoDiagnostico,
+    codigoDx: string | null,
+    extras?: { esPredeterminado?: boolean; grupoClave?: string | null },
+  ): ItemBorrador => {
+    const conPosologia = !!(t.dosis || t.via || t.frecuencia || t.duracion);
+    const base = {
+      key: nuevaKey(),
+      diagnosticoCie10Codigo: codigoDx,
+      cantidad: t.presentacion ?? null,
+      indicaciones: conPosologia ? t.indicaciones : (t.indicaciones ?? t.aplicacion ?? null),
+      dosis: t.dosis,
+      frecuencia: t.frecuencia,
+      duracion: t.duracion,
+      tratamientoDiagnosticoId: t.id,
+      esPredeterminado: !!extras?.esPredeterminado,
+      grupoClave: extras?.grupoClave ?? null,
+      pendienteCodigo: t.pendienteCodigo ?? null,
+      pendienteNota: t.pendienteNota ?? null,
+    };
+    const m = t.medicamento;
+    if (m) {
+      return {
+        ...base,
+        etiqueta: [m.dci, m.concentracion, t.formaFarmaceutica ?? m.formaFarmaceutica].filter(Boolean).join(' '),
+        requiereReceta: m.requiereReceta,
+        tipo: t.tipo,
+        medicamentoId: m.id,
+        nombre: m.dci,
+        marcaImpresa: m.esProducto ? null : (t.marca ?? null),
+        concentracion: m.concentracion,
+        formaFarmaceutica: t.formaFarmaceutica ?? m.formaFarmaceutica,
+        via: t.via ?? m.viaAdministracion,
+      };
+    }
+    if (t.servicio) {
+      return { ...base, etiqueta: t.tratamiento, tipo: 'SERVICIO', servicioId: t.servicio.id, nombre: t.tratamiento };
+    }
+    return {
+      ...base,
+      etiqueta: t.tratamiento,
+      tipo: t.tipo,
+      nombre: t.tratamiento,
+      requiereReceta: t.tipo === 'MEDICAMENTO_RX',
+      marcaImpresa: t.marca ?? null,
+      formaFarmaceutica: t.formaFarmaceutica ?? null,
+      via: t.via,
+    };
+  };
+
+  // ── Plantillas estándar (solo RECETA_MEDICA): precarga de PREDETERMINADO, grupos Elegir uno y motivo obligatorio ──
+  const plantillasCargadasRef = useRef<Set<string>>(new Set());
+  const [plantillasPorDx, setPlantillasPorDx] = useState<Record<string, TratamientoDiagnostico[]>>({});
+  const [grupoElegido, setGrupoElegido] = useState<Record<string, string>>({});
+  const [itemsQuitados, setItemsQuitados] = useState<ItemQuitadoEntrada[]>([]);
+  const [motivoPendiente, setMotivoPendiente] = useState<MotivoPendienteReceta | null>(null);
+
+  useEffect(() => {
+    if (!esReceta || editando || !dxActivo || tratamientosDx.length === 0) return;
+    setPlantillasPorDx((prev) => (prev[dxActivo] === tratamientosDx ? prev : { ...prev, [dxActivo]: tratamientosDx }));
+    if (plantillasCargadasRef.current.has(dxActivo)) return;
+    plantillasCargadasRef.current.add(dxActivo);
+    const pred = tratamientosDx.filter((t) => t.regla === 'PREDETERMINADO' && tratamientoPermitido(t));
+    if (!pred.length) return;
+    setItems((xs) => {
+      const yaIds = new Set(xs.map((x) => x.tratamientoDiagnosticoId).filter(Boolean));
+      const nuevos = pred
+        .filter((t) => !yaIds.has(t.id))
+        .map((t) => construirItemDesdeTratamiento(t, dxActivo, { esPredeterminado: true }));
+      return nuevos.length ? [...xs, ...nuevos] : xs;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esReceta, editando, dxActivo, tratamientosDx]);
+
   const agregarTratamientos = (lista: TratamientoDiagnostico[]) => {
     const validos = lista.filter(tratamientoPermitido);
     if (validos.length < lista.length) toast.error(`${lista.length - validos.length} de receta no se agregaron: van en una Receta Médica firmada por médico`);
     if (!validos.length) return;
-    setItems((xs) => [...xs, ...validos.map((t): ItemBorrador => {
-      // Con posología leída, Indicaciones = solo lo que sobra; sin posología, la aplicación completa (no se pierde nada).
-      const conPosologia = !!(t.dosis || t.via || t.frecuencia || t.duracion);
-      const base = { key: nuevaKey(), diagnosticoCie10Codigo: dxActivo, cantidad: t.presentacion ?? null,
-        indicaciones: conPosologia ? t.indicaciones : (t.indicaciones ?? t.aplicacion ?? null), dosis: t.dosis, frecuencia: t.frecuencia, duracion: t.duracion };
-      const m = t.medicamento;
-      if (m) return { ...base, etiqueta: [m.dci, m.concentracion, m.formaFarmaceutica].filter(Boolean).join(' '), requiereReceta: m.requiereReceta,
-        tipo: t.tipo, medicamentoId: m.id, nombre: m.dci, marcaImpresa: m.esProducto ? null : (t.marca ?? null),
-        concentracion: m.concentracion, formaFarmaceutica: m.formaFarmaceutica, via: t.via ?? m.viaAdministracion };
-      if (t.servicio) return { ...base, etiqueta: t.tratamiento, tipo: 'SERVICIO', servicioId: t.servicio.id, nombre: t.tratamiento };
-      return { ...base, etiqueta: t.tratamiento, tipo: t.tipo, nombre: t.tratamiento, requiereReceta: t.tipo === 'MEDICAMENTO_RX', marcaImpresa: t.marca ?? null, via: t.via };
-    })]);
+    const idsAgregados = new Set(validos.map((t) => t.id));
+    setItems((xs) => [
+      ...xs,
+      ...validos.map((t) => construirItemDesdeTratamiento(t, dxActivo, { esPredeterminado: esReceta && t.regla === 'PREDETERMINADO' })),
+    ]);
+    // Si volvió a agregar un ítem predeterminado que había quitado, se limpia de itemsQuitados
+    setItemsQuitados((qs) => qs.filter((q) => !q.tratamientoDiagnosticoId || !idsAgregados.has(q.tratamientoDiagnosticoId)));
     toast.success(validos.length === 1 ? 'Tratamiento agregado' : `${validos.length} tratamientos agregados`);
   };
+
+  const seleccionarOpcionGrupo = (t: TratamientoDiagnostico) => {
+    if (!tratamientoPermitido(t)) {
+      toast.error('Este ítem es de venta bajo receta: solo puede ir en una Receta Médica');
+      return;
+    }
+    const grupoClave = `${t.cie10Codigo}::${t.grupoSeleccion || 'G1'}`;
+    if (esReceta && (t.requiereMotivoAlElegir || t.esVarianteSinTratamiento)) {
+      setMotivoPendiente({ tipo: 'SIN_TRATAMIENTO_ORAL', tratamiento: t, grupoClave });
+      return;
+    }
+    setGrupoElegido((prev) => ({ ...prev, [grupoClave]: t.id }));
+    setItemsQuitados((qs) => qs.filter((q) => !(q.tipoEvento === 'SIN_TRATAMIENTO_ORAL' && q.diagnosticoCie10Codigo === t.cie10Codigo)));
+    setItems((xs) => [
+      ...xs.filter((x) => x.grupoClave !== grupoClave),
+      construirItemDesdeTratamiento(t, t.cie10Codigo, { grupoClave }),
+    ]);
+  };
+
+  const limpiarOpcionGrupoOpcional = (cie10Codigo: string, grupoSeleccion: string) => {
+    const grupoClave = `${cie10Codigo}::${grupoSeleccion}`;
+    setGrupoElegido((prev) => {
+      const next = { ...prev };
+      delete next[grupoClave];
+      return next;
+    });
+    setItems((xs) => xs.filter((x) => x.grupoClave !== grupoClave));
+  };
+
   const actualizarItem = (key: string, cambios: Partial<ItemBorrador>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...cambios } : x)));
-  const quitarItem = (key: string) => setItems((xs) => xs.filter((x) => x.key !== key));
+
+  const quitarItem = (key: string) => {
+    const it = items.find((x) => x.key === key);
+    if (!it) return;
+    if (esReceta && it.esPredeterminado) {
+      setMotivoPendiente({ tipo: 'QUITADO', item: it });
+      return;
+    }
+    if (it.grupoClave) {
+      setGrupoElegido((prev) => {
+        const next = { ...prev };
+        delete next[it.grupoClave!];
+        return next;
+      });
+    }
+    setItems((xs) => xs.filter((x) => x.key !== key));
+  };
+
+  const confirmarMotivo = (motivoCategoria: MotivoClinico, motivoTexto: string) => {
+    if (!motivoPendiente) return;
+    if (motivoPendiente.tipo === 'QUITADO') {
+      const it = motivoPendiente.item;
+      const dxCod = it.diagnosticoCie10Codigo || dxActivo || 'SIN_DX';
+      setItems((xs) => xs.filter((x) => x.key !== it.key));
+      setItemsQuitados((qs) => [
+        ...qs.filter((q) => !(q.tratamientoDiagnosticoId && it.tratamientoDiagnosticoId && q.tratamientoDiagnosticoId === it.tratamientoDiagnosticoId)),
+        {
+          diagnosticoCie10Codigo: dxCod,
+          tratamientoDiagnosticoId: it.tratamientoDiagnosticoId ?? null,
+          itemNombre: it.etiqueta || it.nombre || 'Ítem predeterminado',
+          tipoEvento: 'QUITADO',
+          motivoCategoria,
+          motivoTexto,
+        },
+      ]);
+      toast('Ítem quitado con justificación clínica registrada');
+    } else {
+      const { tratamiento: t, grupoClave } = motivoPendiente;
+      setItems((xs) => xs.filter((x) => x.grupoClave !== grupoClave));
+      setGrupoElegido((prev) => ({ ...prev, [grupoClave]: t.id }));
+      setItemsQuitados((qs) => [
+        ...qs.filter((q) => !(q.tipoEvento === 'SIN_TRATAMIENTO_ORAL' && q.diagnosticoCie10Codigo === t.cie10Codigo)),
+        {
+          diagnosticoCie10Codigo: t.cie10Codigo,
+          tratamientoDiagnosticoId: t.id,
+          itemNombre: t.tratamiento,
+          tipoEvento: 'SIN_TRATAMIENTO_ORAL',
+          motivoCategoria,
+          motivoTexto,
+        },
+      ]);
+      toast('Variante «Sin tratamiento oral» registrada con motivo clínico');
+    }
+    setMotivoPendiente(null);
+  };
+
+  const restaurarItemQuitado = (tratamientoId: string | null | undefined, cie10Codigo: string) => {
+    if (!tratamientoId) return;
+    const pl = plantillasPorDx[cie10Codigo] ?? tratamientosDx;
+    const t = pl.find((x) => x.id === tratamientoId);
+    if (!t) return;
+    setItems((xs) => [...xs, construirItemDesdeTratamiento(t, cie10Codigo, { esPredeterminado: true })]);
+    setItemsQuitados((qs) => qs.filter((q) => q.tratamientoDiagnosticoId !== tratamientoId));
+    toast.success(`«${t.tratamiento}» restaurado en la receta`);
+  };
+
+  // Grupos ELEGIR_UNO obligatorios sin elegir (bloquean emisión de RECETA_MEDICA)
+  const gruposFaltantes = useMemo(() => {
+    if (!esReceta || editando) return [] as Array<{ cie10: string; grupo: string; etiqueta: string }>;
+    const faltan: Array<{ cie10: string; grupo: string; etiqueta: string }> = [];
+    for (const [cie10, lista] of Object.entries(plantillasPorDx)) {
+      const porGrupo = new Map<string, string>();
+      for (const t of lista) {
+        if (t.regla === 'ELEGIR_UNO' && tratamientoPermitido(t)) {
+          const g = t.grupoSeleccion || 'G1';
+          if (!porGrupo.has(g)) porGrupo.set(g, t.grupoEtiqueta || g);
+        }
+      }
+      for (const [g, etiqueta] of porGrupo) {
+        if (!grupoElegido[`${cie10}::${g}`]) {
+          faltan.push({ cie10, grupo: g, etiqueta });
+        }
+      }
+    }
+    return faltan;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esReceta, editando, plantillasPorDx, grupoElegido]);
+
+  const predeterminadosTotal = useMemo(() => {
+    if (!esReceta) return null;
+    const listas = Object.values(plantillasPorDx);
+    if (!listas.length) return null;
+    return listas.reduce(
+      (sum, lista) => sum + lista.filter((t) => t.regla === 'PREDETERMINADO' && tratamientoPermitido(t)).length,
+      0,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esReceta, plantillasPorDx]);
 
   // ── Repetir una anterior (3.10) / usar una favorita (3.5): llenan el formulario; se revisa y se emite ──
   const qc = useQueryClient();
@@ -742,7 +951,7 @@ export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: T
   const guardarFavoritaMut = useMutation({
     mutationFn: (nombre: string) => recetasApi.crearFavorita({
       nombre, tipoDocumento, indicacionesGenerales: indicacionesGenerales.trim() || null, vigenciaDias: esReceta ? vigenciaDias : null,
-      items: items.map(({ key: _k, etiqueta: _e, requiereReceta: _r, diagnosticoCie10Codigo: _d, ...it }) => it),
+      items: items.map(({ key: _k, etiqueta: _e, requiereReceta: _r, diagnosticoCie10Codigo: _d, tratamientoDiagnosticoId: _t, esPredeterminado: _p, grupoClave: _g, pendienteCodigo: _pc, pendienteNota: _pn, ...it }) => it),
     }),
     onSuccess: (fav) => { qc.invalidateQueries({ queryKey: favoritasKey(tipoDocumento) }); toast.success(`Guardada como favorita: «${fav.nombre}»`); },
     onError: (e: Error) => toast.error(e.message),
@@ -762,13 +971,14 @@ export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: T
     }));
   }, [items, diagnosticos]);
 
-  const puedeGuardar = items.length > 0 && items.every((i) => (i.nombre ?? '').trim());
+  const puedeGuardar = items.length > 0 && items.every((i) => (i.nombre ?? '').trim()) && (!esReceta || gruposFaltantes.length === 0);
   const emitirMut = useMutation({
     mutationFn: () => recetasApi.emitir({
       atencionId: atencion.id, tipoDocumento, emisorProfesionalId: esReceta ? undefined : emisorProfesionalId || null,
       indicacionesGenerales: indicacionesGenerales.trim() || null, vigenciaDias: esReceta ? vigenciaDias : null,
-      items: items.map(({ key: _k, etiqueta: _e, requiereReceta: _r, ...it }) => it),
+      items: items.map(({ key: _k, etiqueta: _e, requiereReceta: _r, tratamientoDiagnosticoId: _t, esPredeterminado: _p, grupoClave: _g, pendienteCodigo: _pc, pendienteNota: _pn, ...it }) => it),
       reemplazaRecetaId: editando?.id ?? null,
+      ...(esReceta ? { predeterminadosTotal, itemsQuitados } : {}),
     }),
     onSuccess: (r) => {
       setEmitida(r);
@@ -803,6 +1013,8 @@ export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: T
   return {
     esReceta, dxPrincipal, diagnosticos, dxActivo, setDxActivo, grupos, items, agregarMedicamento, agregarManual, agregarServicio, actualizarItem, quitarItem, servicios,
     tratamientosDx, cargandoTratamientosDx, tratamientoPermitido, agregarTratamientos,
+    grupoElegido, seleccionarOpcionGrupo, limpiarOpcionGrupoOpcional, gruposFaltantes,
+    itemsQuitados, motivoPendiente, setMotivoPendiente, confirmarMotivo, restaurarItemQuitado,
     indicacionesGenerales, setIndicacionesGenerales, vigenciaDias, setVigenciaDias, vigenciaTexto, setVigenciaTexto, confirmarVigencia, emisorProfesionalId, setEmisorProfesionalId, opcionesEmisor,
     puedeGuardar, emitirMut, emitir, chequeando, emitida, abrirPdf, imprimir, alergias: atencion.historiaClinica.alergias,
     anteriores, repetirMut, favoritas, usarFavorita, puedeQuitarFavorita, gestionaFavoritas, guardarFavoritaMut, eliminarFavoritaMut,

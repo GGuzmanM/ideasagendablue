@@ -8,6 +8,12 @@ import { AppError } from '../middleware/errorHandler';
 import { busquedaLimiter } from '../middleware/rateLimits';
 import { auditEnTx } from '../services/audit';
 import { extraerPosologia } from '../services/posologiaDesdeTexto';
+import {
+  asegurarPlantillasEstandar,
+  FORMAS_FARMACEUTICAS,
+  REGLAS_PLANTILLA,
+  registrarVersionPlantilla,
+} from '../services/plantillasRecetaService';
 
 // ─── Catálogos clínicos de referencia (base de la receta — Fase 2 del plan HCE) ──
 // Solo LECTURA. Data de referencia (no data de paciente), por eso basta con estar
@@ -223,12 +229,20 @@ router.get('/cie10/frecuentes', requireAuth, async (_req, res) => {
 const tratamientoSelect = {
   id: true, cie10Codigo: true, orden: true, tratamiento: true, presentacion: true, aplicacion: true, tipo: true, marca: true, activo: true,
   dosis: true, via: true, frecuencia: true, duracion: true, indicaciones: true,
+  regla: true, grupoSeleccion: true, grupoEtiqueta: true, formaFarmaceutica: true,
+  pendienteCodigo: true, pendienteNota: true, requiereMotivoAlElegir: true, esVarianteSinTratamiento: true,
   medicamento: { select: { id: true, dci: true, concentracion: true, formaFarmaceutica: true, viaAdministracion: true, nombresComerciales: true, requiereReceta: true, esProducto: true, posologiaSugerida: true } },
   servicio: { select: { id: true, nombre: true } },
 } as const;
 
+// GET /catalogos/formas-farmaceuticas — catálogo único estandarizado de formas farmacéuticas
+router.get('/formas-farmaceuticas', requireAuth, (_req, res) => {
+  res.json(FORMAS_FARMACEUTICAS);
+});
+
 // GET /catalogos/tratamientos-diagnostico?codigo=B35.1[&inactivos=1] — tratamientos habituales de un diagnóstico
 router.get('/tratamientos-diagnostico', requireAuth, async (req, res) => {
+  await asegurarPlantillasEstandar();
   const codigo = typeof req.query.codigo === 'string' ? req.query.codigo.trim().toUpperCase() : '';
   if (!codigo) throw new AppError('Indica el código del diagnóstico', 400, 'CODIGO_REQUERIDO');
   const filas = await prisma.tratamientoDiagnostico.findMany({
@@ -257,6 +271,16 @@ const tratamientoSchema = z.object({
   indicaciones: z.string().trim().max(1500).nullable().optional(),
   orden: z.number().int().min(0).max(9999).optional(),
   activo: z.boolean().optional(),
+  // Reglas de plantilla estándar (16-dic-2026)
+  regla: z.enum(REGLAS_PLANTILLA).optional(),
+  grupoSeleccion: z.string().trim().max(20).nullable().optional(),
+  grupoEtiqueta: z.string().trim().max(80).nullable().optional(),
+  formaFarmaceutica: z.string().trim().max(60).nullable().optional(),
+  pendienteCodigo: z.string().trim().max(20).nullable().optional(),
+  pendienteNota: z.string().trim().max(400).nullable().optional(),
+  requiereMotivoAlElegir: z.boolean().optional(),
+  esVarianteSinTratamiento: z.boolean().optional(),
+  resumenCambio: z.string().trim().max(300).optional(),
 });
 type TipoItem = 'MEDICAMENTO_RX' | 'MEDICAMENTO_OTC' | 'PRODUCTO' | 'SERVICIO';
 /** El tipo lo manda el vademécum cuando hay vínculo (un fármaco de receta no puede quedar como venta libre). */
@@ -292,10 +316,27 @@ router.post('/tratamientos-diagnostico', requireAuth, requirePermiso('hc.registr
     : extraerPosologia(d.aplicacion, !!d.medicamentoId && tipo !== 'PRODUCTO');
   const row = await prisma.$transaction(async (tx) => {
     const r = await tx.tratamientoDiagnostico.create({
-      data: { cie10Codigo: d.cie10Codigo, tratamiento: d.tratamiento, presentacion: d.presentacion || null, aplicacion: d.aplicacion || null, tipo, medicamentoId: d.medicamentoId || null, servicioId: d.servicioId || null, marca: d.marca || null, orden, activo: d.activo ?? true, ...pos },
+      data: {
+        cie10Codigo: d.cie10Codigo, tratamiento: d.tratamiento, presentacion: d.presentacion || null, aplicacion: d.aplicacion || null,
+        tipo, medicamentoId: d.medicamentoId || null, servicioId: d.servicioId || null, marca: d.marca || null, orden, activo: d.activo ?? true,
+        regla: d.regla ?? 'CONDICIONAL',
+        grupoSeleccion: d.grupoSeleccion || null,
+        grupoEtiqueta: d.grupoEtiqueta || null,
+        formaFarmaceutica: d.formaFarmaceutica || null,
+        pendienteCodigo: d.pendienteCodigo || null,
+        pendienteNota: d.pendienteNota || null,
+        requiereMotivoAlElegir: d.requiereMotivoAlElegir ?? false,
+        esVarianteSinTratamiento: d.esVarianteSinTratamiento ?? false,
+        ...pos,
+      },
       select: tratamientoSelect,
     });
-    await auditEnTx(tx, { ...ctxAudit(req), accion: 'crear_tratamiento_dx', entidad: 'tratamiento_diagnostico', entidadId: r.id, despues: { cie10Codigo: r.cie10Codigo, tratamiento: r.tratamiento, presentacion: r.presentacion, aplicacion: r.aplicacion, tipo: r.tipo, dosis: r.dosis, via: r.via, frecuencia: r.frecuencia, duracion: r.duracion, indicaciones: r.indicaciones } });
+    await registrarVersionPlantilla(tx, {
+      cie10Codigo: r.cie10Codigo,
+      resumenCambio: d.resumenCambio || `Se agregó «${r.tratamiento}» (${r.regla})`,
+      usuarioId: req.user?.userId,
+    });
+    await auditEnTx(tx, { ...ctxAudit(req), accion: 'crear_tratamiento_dx', entidad: 'tratamiento_diagnostico', entidadId: r.id, despues: { cie10Codigo: r.cie10Codigo, tratamiento: r.tratamiento, regla: r.regla, grupoSeleccion: r.grupoSeleccion, pendienteCodigo: r.pendienteCodigo, presentacion: r.presentacion, aplicacion: r.aplicacion, tipo: r.tipo, dosis: r.dosis, via: r.via, frecuencia: r.frecuencia, duracion: r.duracion, indicaciones: r.indicaciones } });
     return r;
   });
   res.status(201).json(row);
@@ -319,14 +360,32 @@ router.patch('/tratamientos-diagnostico/:id', requireAuth, requirePermiso('hc.re
         ...Object.fromEntries(CAMPOS_POSOLOGIA.filter((k) => d[k] !== undefined).map((k) => [k, d[k] || null])),
         ...(d.orden !== undefined ? { orden: d.orden } : {}),
         ...(d.activo !== undefined ? { activo: d.activo } : {}),
+        ...(d.regla !== undefined ? { regla: d.regla } : {}),
+        ...(d.grupoSeleccion !== undefined ? { grupoSeleccion: d.grupoSeleccion || null } : {}),
+        ...(d.grupoEtiqueta !== undefined ? { grupoEtiqueta: d.grupoEtiqueta || null } : {}),
+        ...(d.formaFarmaceutica !== undefined ? { formaFarmaceutica: d.formaFarmaceutica || null } : {}),
+        ...(d.pendienteCodigo !== undefined ? { pendienteCodigo: d.pendienteCodigo || null } : {}),
+        ...(d.pendienteNota !== undefined ? { pendienteNota: d.pendienteNota || null } : {}),
+        ...(d.requiereMotivoAlElegir !== undefined ? { requiereMotivoAlElegir: d.requiereMotivoAlElegir } : {}),
+        ...(d.esVarianteSinTratamiento !== undefined ? { esVarianteSinTratamiento: d.esVarianteSinTratamiento } : {}),
         medicamentoId, servicioId, tipo,
       },
       select: tratamientoSelect,
     });
+    const accionTxt = d.activo === false && antes.activo
+      ? `Se quitó «${r.tratamiento}» de la plantilla`
+      : d.activo === true && !antes.activo
+      ? `Se reactivó «${r.tratamiento}» en la plantilla`
+      : `Se actualizó «${r.tratamiento}» (${r.regla})`;
+    await registrarVersionPlantilla(tx, {
+      cie10Codigo: r.cie10Codigo,
+      resumenCambio: d.resumenCambio || accionTxt,
+      usuarioId: req.user?.userId,
+    });
     await auditEnTx(tx, { ...ctxAudit(req), accion: 'editar_tratamiento_dx', entidad: 'tratamiento_diagnostico', entidadId: r.id,
-      antes: { tratamiento: antes.tratamiento, presentacion: antes.presentacion, aplicacion: antes.aplicacion, tipo: antes.tipo, activo: antes.activo,
+      antes: { tratamiento: antes.tratamiento, regla: antes.regla, grupoSeleccion: antes.grupoSeleccion, pendienteCodigo: antes.pendienteCodigo, presentacion: antes.presentacion, aplicacion: antes.aplicacion, tipo: antes.tipo, activo: antes.activo,
         dosis: antes.dosis, via: antes.via, frecuencia: antes.frecuencia, duracion: antes.duracion, indicaciones: antes.indicaciones },
-      despues: { tratamiento: r.tratamiento, presentacion: r.presentacion, aplicacion: r.aplicacion, tipo: r.tipo, activo: r.activo,
+      despues: { tratamiento: r.tratamiento, regla: r.regla, grupoSeleccion: r.grupoSeleccion, pendienteCodigo: r.pendienteCodigo, presentacion: r.presentacion, aplicacion: r.aplicacion, tipo: r.tipo, activo: r.activo,
         dosis: r.dosis, via: r.via, frecuencia: r.frecuencia, duracion: r.duracion, indicaciones: r.indicaciones } });
     return r;
   });

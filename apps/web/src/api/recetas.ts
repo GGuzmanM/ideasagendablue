@@ -15,6 +15,22 @@ export const TIPO_DOC_LABEL: Record<TipoDocumentoReceta, string> = {
   RECETA_MEDICA: 'Receta médica', INDICACIONES_PODOLOGICAS: 'Indicaciones podológicas',
 };
 
+export type MotivoClinico = 'contraindicacion' | 'criterio_medico' | 'otro';
+export const MOTIVO_CLINICO_LABEL: Record<MotivoClinico, string> = {
+  contraindicacion: 'Contraindicación',
+  criterio_medico: 'Criterio médico',
+  otro: 'Otro motivo clínico',
+};
+
+export interface ItemQuitadoEntrada {
+  diagnosticoCie10Codigo: string;
+  tratamientoDiagnosticoId?: string | null;
+  itemNombre: string;
+  tipoEvento?: 'QUITADO' | 'SIN_TRATAMIENTO_ORAL';
+  motivoCategoria: MotivoClinico;
+  motivoTexto: string;
+}
+
 export interface ItemEntrada {
   tipo?: TipoItemReceta;
   diagnosticoCie10Codigo?: string | null;
@@ -74,7 +90,17 @@ export const recetasApi = {
   delDia: (sedeId: string | undefined, fecha: string, hasta?: string) =>
     api.get<RecetaDelDia[]>('/recetas/del-dia', { ...(sedeId ? { sedeId } : {}), fecha, ...(hasta ? { hasta } : {}) }),
   // reemplazaRecetaId: «Editar» — la receta que esta corrige (el servidor la anula en la misma operación).
-  emitir: (data: { atencionId: string; tipoDocumento: TipoDocumentoReceta; emisorProfesionalId?: string | null; indicacionesGenerales?: string | null; vigenciaDias?: number | null; items: ItemEntrada[]; reemplazaRecetaId?: string | null }) =>
+  emitir: (data: {
+    atencionId: string;
+    tipoDocumento: TipoDocumentoReceta;
+    emisorProfesionalId?: string | null;
+    indicacionesGenerales?: string | null;
+    vigenciaDias?: number | null;
+    items: ItemEntrada[];
+    reemplazaRecetaId?: string | null;
+    predeterminadosTotal?: number | null;
+    itemsQuitados?: ItemQuitadoEntrada[];
+  }) =>
     api.post<RecetaCompleta>('/recetas', data),
   advertencias: (atencionId: string, items: { nombre: string; marcaImpresa?: string | null; medicamentoId?: string | null; via?: string | null; formaFarmaceutica?: string | null }[]) =>
     api.post<AvisosReceta>('/recetas/advertencias', { atencionId, items }),

@@ -14,7 +14,7 @@ const navItems = [
   { to: '/pacientes', label: 'Pacientes', icon: '👤', permiso: 'pacientes.ver' },
   { to: '/historia-clinica/bandeja', label: 'Bandeja clínica', icon: '🩺', permiso: 'hc.ver' },
   { to: '/horarios', label: 'Horarios y Restricciones', icon: '⏰', permiso: 'horarios.ver' },
-  { to: '/herramientas', label: 'Herramientas', icon: '🛠️', permiso: ['exportar.usar', 'comunicaciones.gestionar', 'promociones.ver', 'promociones.gestionar', 'canales.gestionar', 'membresias.gestionar', 'config.editar'] },
+  { to: '/herramientas', label: 'Herramientas', icon: '🛠️', permiso: ['exportar.usar', 'comunicaciones.gestionar', 'promociones.ver', 'promociones.gestionar', 'canales.gestionar', 'membresias.gestionar', 'config.editar', 'receta.favoritas.gestionar'] },
   { to: '/movimientos', label: 'Movimientos', icon: '⇄', permiso: 'movimientos.ver' },
   { to: '/admin', label: 'Administración', icon: '⚙️', permiso: ['profesionales.ver', 'servicios.ver', 'competencias.editar', 'auditoria.ver', 'membresias.gestionar', 'usuarios.ver', 'roles.editar', 'notificaciones.ver'] },
   { to: '/analytics', label: 'Analytics', icon: '📊', permiso: 'analytics.ver' },

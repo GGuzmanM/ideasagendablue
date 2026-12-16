@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { AtencionCompleta } from '../../api/historiaClinica';
-import { TIPO_DOC_LABEL, type TipoDocumentoReceta, type RecetaCompleta } from '../../api/recetas';
+import { MOTIVO_CLINICO_LABEL, TIPO_DOC_LABEL, type TipoDocumentoReceta, type RecetaCompleta } from '../../api/recetas';
 import { useEmitirRecetaForm, type ItemBorrador } from '../../services/historiaClinicaService';
 import { AlergiasBanner } from './AlergiasBanner';
 import { BuscadorMedicamento, BuscadorCie10, FrecuentesCie10 } from './Buscadores';
 import { lineaPosologia, textoCantidad } from '../../utils/posologiaTexto';
 import { TratamientosDiagnosticoPanel } from './TratamientosDiagnosticoPanel';
+import { MotivoQuitarItemModal } from './MotivoQuitarItemModal';
 
 const INPUT = 'w-full bg-surface-container-low border border-outline-variant rounded-lg px-2.5 py-2 text-sm text-on-surface outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all';
 const LBL = 'block text-[10px] font-semibold uppercase tracking-wide text-on-surface-variant mb-0.5';
@@ -185,10 +187,20 @@ export function EmitirRecetaModal({ atencion, tipoDocumento, recetaAEditar = nul
                 )}
               </div>
 
-              {/* Tratamientos habituales del diagnóstico activo (lista del ERP), con checks */}
+              {/* Plantilla estándar / tratamientos habituales del diagnóstico activo */}
               {f.dxActivo && (
-                <TratamientosDiagnosticoPanel codigo={f.dxActivo} descripcion={dxActivoDesc?.cie10.descripcion ?? ''}
-                  tratamientos={f.tratamientosDx} cargando={f.cargandoTratamientosDx} permitido={f.tratamientoPermitido} onAgregar={f.agregarTratamientos} />
+                <TratamientosDiagnosticoPanel
+                  codigo={f.dxActivo}
+                  descripcion={dxActivoDesc?.cie10.descripcion ?? ''}
+                  tratamientos={f.tratamientosDx}
+                  cargando={f.cargandoTratamientosDx}
+                  permitido={f.tratamientoPermitido}
+                  onAgregar={f.agregarTratamientos}
+                  esReceta={f.esReceta}
+                  grupoElegido={f.grupoElegido}
+                  onSeleccionarGrupo={f.seleccionarOpcionGrupo}
+                  onLimpiarGrupoOpcional={f.limpiarOpcionGrupoOpcional}
+                />
               )}
 
               {/* Paso 2 · Agregar medicamento / servicio / producto (bajo el diagnóstico activo) */}
@@ -245,7 +257,22 @@ export function EmitirRecetaModal({ atencion, tipoDocumento, recetaAEditar = nul
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-primary text-sm w-5">{idx + 1}</span>
                               <span className="material-symbols-outlined text-base text-on-surface-variant/70">{ICONO[it.tipo ?? 'MEDICAMENTO_OTC']}</span>
-                              <span className="font-semibold text-on-surface text-sm flex-1 truncate">{it.etiqueta}</span>
+                              <span className="font-semibold text-on-surface text-sm flex-1 truncate flex items-center gap-1.5">
+                                <span className="truncate">{it.etiqueta}</span>
+                                {f.esReceta && it.esPredeterminado && (
+                                  <span className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                                    Predeterminado
+                                  </span>
+                                )}
+                                {it.pendienteCodigo && (
+                                  <span
+                                    title={it.pendienteNota ?? 'Decisión abierta en plantilla'}
+                                    className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300"
+                                  >
+                                    {it.pendienteCodigo}
+                                  </span>
+                                )}
+                              </span>
                               {f.diagnosticos.length > 1 && (
                                 <select title="Mover a otro diagnóstico" value={it.diagnosticoCie10Codigo ?? ''} onChange={(e) => f.actualizarItem(it.key, { diagnosticoCie10Codigo: e.target.value || null })} className="text-[11px] bg-surface-container-low border border-outline-variant/40 rounded-md px-1.5 py-1 max-w-[130px]">
                                   {opcionesDx()}
@@ -294,11 +321,54 @@ export function EmitirRecetaModal({ atencion, tipoDocumento, recetaAEditar = nul
                 </div>
               )}
 
+              {f.esReceta && f.itemsQuitados.length > 0 && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 space-y-2" data-testid="resumen-items-quitados">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-amber-900">
+                      Justificaciones clínicas registradas ({f.itemsQuitados.length})
+                    </span>
+                    <span className="text-[11px] text-amber-700">Quedan en auditoría al emitir</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {f.itemsQuitados.map((q, i) => (
+                      <div key={`${q.diagnosticoCie10Codigo}-${q.itemNombre}-${i}`} className="rounded-xl bg-white border border-amber-200/80 px-3 py-2 flex items-start justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900">{q.itemNombre}</span>{' '}
+                          <span className="font-mono text-[11px] text-indigo-700">({q.diagnosticoCie10Codigo})</span>{' '}
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                            {MOTIVO_CLINICO_LABEL[q.motivoCategoria]}
+                          </span>
+                          <p className="text-[11px] text-slate-600 mt-0.5">{q.motivoTexto}</p>
+                        </div>
+                        {q.tipoEvento !== 'SIN_TRATAMIENTO_ORAL' && q.tratamientoDiagnosticoId && (
+                          <button
+                            type="button"
+                            onClick={() => f.restaurarItemQuitado(q.tratamientoDiagnosticoId, q.diagnosticoCie10Codigo)}
+                            className="shrink-0 text-[11px] font-semibold text-indigo-700 hover:underline"
+                          >
+                            Restaurar
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className={LBL}>Indicaciones generales (para todo el documento)</label>
                 <textarea value={f.indicacionesGenerales} onChange={(e) => f.setIndicacionesGenerales(e.target.value)} rows={2} maxLength={1500} className={INPUT} placeholder={f.esReceta ? 'Ej. Suspender y consultar ante molestias digestivas intensas o ictericia.' : 'Ej. Mantener los pies secos; volver a control en 15 días.'} />
               </div>
             </div>
+            {f.esReceta && f.gruposFaltantes.length > 0 && (
+              <div className="px-5 py-2.5 bg-amber-50 border-t border-amber-200 text-xs text-amber-900 flex items-center gap-2 shrink-0" data-testid="aviso-grupos-faltantes">
+                <span className="material-symbols-outlined text-base text-amber-700">warning</span>
+                <span>
+                  Debes elegir una opción antes de emitir:{' '}
+                  <b>{f.gruposFaltantes.map((g) => `${g.cie10} · ${g.grupo} (${g.etiqueta})`).join('; ')}</b>
+                </span>
+              </div>
+            )}
             <div className="p-5 border-t border-outline-variant/30 flex gap-3 bg-surface-container-low/40 shrink-0">
               <button type="button" onClick={onClose} className="flex-1 px-5 py-2.5 border border-outline-variant rounded-xl font-bold text-sm text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer">Cancelar</button>
               <button type="button" onClick={() => void f.emitir()} disabled={!f.puedeGuardar || f.emitirMut.isPending || f.chequeando}
@@ -309,6 +379,30 @@ export function EmitirRecetaModal({ atencion, tipoDocumento, recetaAEditar = nul
           </>
         )}
       </div>
+      {f.motivoPendiente && createPortal(
+        <MotivoQuitarItemModal
+          data={
+            f.motivoPendiente.tipo === 'QUITADO'
+              ? {
+                  tipoEvento: 'QUITADO',
+                  titulo: '¿Por qué quitas este ítem predeterminado?',
+                  subtitulo: 'Este ítem forma parte de la plantilla estándar del diagnóstico. El motivo quedará registrado para auditoría médica.',
+                  diagnosticoCie10Codigo: f.motivoPendiente.item.diagnosticoCie10Codigo || f.dxActivo || 'SIN_DX',
+                  itemNombre: f.motivoPendiente.item.etiqueta || f.motivoPendiente.item.nombre || 'Ítem predeterminado',
+                }
+              : {
+                  tipoEvento: 'SIN_TRATAMIENTO_ORAL',
+                  titulo: 'Justificación clínica: Sin tratamiento oral',
+                  subtitulo: 'Se emitirá solo con tratamiento tópico/láser. Registra el motivo clínico para auditoría médica.',
+                  diagnosticoCie10Codigo: f.motivoPendiente.tratamiento.cie10Codigo,
+                  itemNombre: f.motivoPendiente.tratamiento.tratamiento,
+                }
+          }
+          onConfirmar={f.confirmarMotivo}
+          onCancelar={() => f.setMotivoPendiente(null)}
+        />,
+        document.body,
+      )}
     </div>
   );
 }

@@ -16,7 +16,30 @@ export interface Cie10Item {
 export interface Cie10Frecuente extends Cie10Item { tratamientos: number }
 
 export type TipoTratamiento = 'MEDICAMENTO_RX' | 'MEDICAMENTO_OTC' | 'PRODUCTO' | 'SERVICIO';
-/** Tratamiento habitual de un diagnóstico (lista del ERP): se ofrece con checks al hacer la receta. */
+export type ReglaPlantilla = 'PREDETERMINADO' | 'ELEGIR_UNO' | 'OPCIONAL_ELEGIR_UNO' | 'CONDICIONAL';
+
+export const FORMAS_FARMACEUTICAS = [
+  'cápsula',
+  'tableta',
+  'crema',
+  'loción',
+  'espuma',
+  'solución',
+  'ungüento',
+  'laca ungueal',
+  'spray',
+  'gel',
+  'inyección',
+] as const;
+
+export const REGLA_PLANTILLA_LABEL: Record<ReglaPlantilla, string> = {
+  PREDETERMINADO: 'Predeterminado',
+  ELEGIR_UNO: 'Elegir uno (obligatorio)',
+  OPCIONAL_ELEGIR_UNO: 'Elegir uno (opcional)',
+  CONDICIONAL: 'Condicional',
+};
+
+/** Tratamiento habitual / plantilla estándar de un diagnóstico. */
 export interface TratamientoDiagnostico {
   id: string;
   cie10Codigo: string;
@@ -29,6 +52,15 @@ export interface TratamientoDiagnostico {
   activo: boolean;
   /** Posología por defecto (sale llena en la receta; el médico valida). null = no se pudo leer de la aplicación. */
   dosis: string | null; via: string | null; frecuencia: string | null; duracion: string | null; indicaciones: string | null;
+  /** Reglas estándar por diagnóstico (16-dic-2026) */
+  regla: ReglaPlantilla;
+  grupoSeleccion: string | null;
+  grupoEtiqueta: string | null;
+  formaFarmaceutica: string | null;
+  pendienteCodigo: string | null;
+  pendienteNota: string | null;
+  requiereMotivoAlElegir: boolean;
+  esVarianteSinTratamiento: boolean;
   medicamento: (Pick<MedicamentoItem, 'id' | 'dci' | 'concentracion' | 'formaFarmaceutica' | 'viaAdministracion' | 'nombresComerciales' | 'posologiaSugerida'> & { requiereReceta: boolean; esProducto: boolean }) | null;
   servicio: { id: string; nombre: string } | null;
 }
@@ -36,6 +68,9 @@ export interface TratamientoDiagnosticoInput {
   cie10Codigo: string; tratamiento: string; presentacion?: string | null; aplicacion?: string | null; tipo: TipoTratamiento;
   medicamentoId?: string | null; servicioId?: string | null; marca?: string | null; orden?: number; activo?: boolean;
   dosis?: string | null; via?: string | null; frecuencia?: string | null; duracion?: string | null; indicaciones?: string | null;
+  regla?: ReglaPlantilla; grupoSeleccion?: string | null; grupoEtiqueta?: string | null; formaFarmaceutica?: string | null;
+  pendienteCodigo?: string | null; pendienteNota?: string | null; requiereMotivoAlElegir?: boolean; esVarianteSinTratamiento?: boolean;
+  resumenCambio?: string;
 }
 export interface PosologiaExtraida { dosis: string | null; via: string | null; frecuencia: string | null; duracion: string | null; indicaciones: string | null }
 

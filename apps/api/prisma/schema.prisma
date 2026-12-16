@@ -1941,9 +1941,10 @@ model Cie10 {
   frecuente   Boolean  @default(false)
   creadoEn    DateTime @default(now())
 
-  diagnosticos DiagnosticoAtencion[]
-  recetaItems  RecetaItem[]
-  tratamientos TratamientoDiagnostico[]
+  diagnosticos       DiagnosticoAtencion[]
+  recetaItems        RecetaItem[]
+  tratamientos       TratamientoDiagnostico[]
+  plantillaVersiones PlantillaDiagnosticoVersion[]
 
   // Búsqueda por `descripcion` (y por `codigo`) con similarity(): índice pg_trgm GIN
   // creado vía SQL crudo en la migración: cie10_descripcion_trgm.
@@ -2073,10 +2074,19 @@ model TratamientoDiagnostico {
   medicamentoId String? // vínculo al vademécum cuando se reconoce (trae receta/venta libre y alergias)
   servicioId    String?        @db.Uuid
   marca         String? // marca a imprimir si el vademécum trae el genérico («Itramicol»)
-  activo        Boolean        @default(true)
-  codigoErp     String?        @unique // «B35.1#12» — idempotencia de la importación del ERP
-  creadoEn      DateTime       @default(now())
-  actualizadoEn DateTime       @updatedAt
+  activo                   Boolean        @default(true)
+  codigoErp                String?        @unique // «B35.1#12» o «STD:B35.1#1» — idempotencia
+  // 16-dic-2026 (Indicaciones estándar por diagnóstico): reglas de precarga, grupos Elegir uno, pendientes y forma única.
+  regla                    String         @default("CONDICIONAL") // PREDETERMINADO | ELEGIR_UNO | OPCIONAL_ELEGIR_UNO | CONDICIONAL
+  grupoSeleccion           String? // «G1», «G2», «G3» para alternativas ELEGIR_UNO / OPCIONAL_ELEGIR_UNO
+  grupoEtiqueta            String? // «Tratamiento oral», «Procedimiento», «Antibiótico», «Analgésico», etc.
+  formaFarmaceutica        String? // catálogo único: cápsula, tableta, crema, loción, espuma, solución, ungüento, laca ungueal, spray, gel, inyección
+  pendienteCodigo          String? // «PEND-1»..«PEND-9» — visible en receta mientras no se resuelva
+  pendienteNota            String? // breve detalle de la decisión abierta
+  requiereMotivoAlElegir   Boolean        @default(false) // ej. «Sin tratamiento oral» en B35.1 exige motivo clínico
+  esVarianteSinTratamiento Boolean        @default(false) // satisface el grupo G1 sin imprimir fármaco
+  creadoEn                 DateTime       @default(now())
+  actualizadoEn            DateTime       @updatedAt
 
   cie10       Cie10        @relation(fields: [cie10Codigo], references: [codigo])
   medicamento Medicamento? @relation(fields: [medicamentoId], references: [id])
@@ -2084,6 +2094,25 @@ model TratamientoDiagnostico {
 
   @@index([cie10Codigo, activo])
   @@map("tratamientos_diagnostico")
+}
+
+// Historial de versiones de las plantillas estándar por diagnóstico (16-dic-2026).
+// Solo administración y el médico auditor modifican plantillas; cada cambio guarda versión, fecha, autor y snapshot.
+model PlantillaDiagnosticoVersion {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cie10Codigo        String
+  version            Int
+  resumenCambio      String
+  snapshotItems      Json
+  creadoPorUsuarioId String?  @db.Uuid
+  creadoEtiqueta     String
+  creadoEn           DateTime @default(now())
+
+  cie10 Cie10 @relation(fields: [cie10Codigo], references: [codigo], onDelete: Restrict)
+
+  @@unique([cie10Codigo, version])
+  @@index([cie10Codigo, creadoEn])
+  @@map("plantillas_diagnostico_versiones")
 }
 
 // Una historia por paciente. Se abre perezosamente en la primera atención/antecedente/alergia.
@@ -2320,16 +2349,20 @@ model Receta {
   vigenciaDias          Int?
   estado                EstadoReceta        @default(emitida)
   codigoVerificacion    String              @unique // corto, para el QR / verificación
-  anuladaEn             DateTime?
-  anuladaPorUsuarioId   String?             @db.Uuid
-  motivoAnulacion       String?
-  creadoEn              DateTime            @default(now())
+  anuladaEn               DateTime?
+  anuladaPorUsuarioId     String?             @db.Uuid
+  motivoAnulacion         String?
+  // 16-dic-2026: cumplimiento contra plantillas estándar (solo RECETA_MEDICA con diagnósticos con plantilla)
+  predeterminadosTotal    Int?
+  predeterminadosQuitados Int?
+  creadoEn                DateTime            @default(now())
 
-  atencion        AtencionClinica @relation(fields: [atencionId], references: [id], onDelete: Restrict)
-  historiaClinica HistoriaClinica @relation(fields: [historiaClinicaId], references: [id], onDelete: Restrict)
-  paciente        Paciente        @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
-  emisor          Profesional     @relation(fields: [emisorProfesionalId], references: [id], onDelete: Restrict)
+  atencion        AtencionClinica     @relation(fields: [atencionId], references: [id], onDelete: Restrict)
+  historiaClinica HistoriaClinica     @relation(fields: [historiaClinicaId], references: [id], onDelete: Restrict)
+  paciente        Paciente            @relation(fields: [pacienteId], references: [id], onDelete: Restrict)
+  emisor          Profesional         @relation(fields: [emisorProfesionalId], references: [id], onDelete: Restrict)
   items           RecetaItem[]
+  itemsQuitados   RecetaItemQuitado[]
 
   @@index([pacienteId, fechaEmision])
   @@index([atencionId])
@@ -2364,6 +2397,37 @@ model RecetaItem {
 
   @@index([recetaId])
   @@map("receta_items")
+}
+
+// Registro de auditoría cuando un médico quita un ítem PREDETERMINADO de una plantilla estándar
+// (o elige la variante «Sin tratamiento oral») al emitir una Receta Médica (16-dic-2026).
+model RecetaItemQuitado {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recetaId                 String   @db.Uuid
+  atencionId               String   @db.Uuid
+  pacienteId               String   @db.Uuid
+  historiaClinicaNumero    Int
+  sedeId                   String   @db.Uuid
+  medicoProfesionalId      String   @db.Uuid
+  medicoNombre             String
+  usuarioId                String?  @db.Uuid
+  diagnosticoCie10Codigo   String
+  tratamientoDiagnosticoId String?  @db.Uuid
+  itemNombre               String
+  plantillaVersion         Int?
+  tipoEvento               String   @default("QUITADO") // QUITADO | SIN_TRATAMIENTO_ORAL
+  motivoCategoria          String // contraindicacion | criterio_medico | otro (solo motivo clínico)
+  motivoTexto              String
+  creadoEn                 DateTime @default(now())
+
+  receta Receta @relation(fields: [recetaId], references: [id], onDelete: Restrict)
+
+  @@index([creadoEn])
+  @@index([medicoProfesionalId, creadoEn])
+  @@index([sedeId, creadoEn])
+  @@index([diagnosticoCie10Codigo, creadoEn])
+  @@index([recetaId])
+  @@map("receta_items_quitados")
 }
 
 // Receta FAVORITA (3.5): plantilla reutilizable de receta médica o de indicaciones, compartida por la

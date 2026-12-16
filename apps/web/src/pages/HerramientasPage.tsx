@@ -38,7 +38,9 @@ type Vista = 'inicio' | 'exportaciones' | 'marketing' | 'operaciones_personal' |
 export function HerramientasPage() {
   const navigate = useNavigate();
   const tiene = useAuthStore(s => s.tiene);
-  const esAdmin = useAuthStore.getState().usuario?.rol === 'admin';
+  const rol = useAuthStore((s) => s.usuario?.rol);
+  const esAdmin = rol === 'admin';
+  const esAuditorRecetas = rol === 'admin' || rol === 'medico_auditor';
 
   const [vista, setVista] = useState<Vista>('inicio');
   const [exportTab, setExportTab] = useState<'excel' | 'creacion' | 'tiempos' | 'reactivacion' | 'pdf'>('excel');
@@ -251,6 +253,33 @@ export function HerramientasPage() {
                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Bloques Combinados</span>
                   {esAdmin && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Conciliación Genexis</span>}
                   {esAdmin && <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Logs Servidor</span>}
+                </div>
+              </button>
+            )}
+
+            {/* 6. Auditoría de Recetas y Plantillas (solo Médico Auditor y Admin) */}
+            {esAuditorRecetas && (
+              <button
+                onClick={() => navigate('/herramientas/auditoria-recetas')}
+                className="group bg-white rounded-2xl border border-slate-200 p-6 text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-rose-100 hover:border-rose-300"
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-600 to-indigo-700 text-white flex items-center justify-center shadow-lg text-2xl group-hover:scale-105 transition-transform">
+                    🩺
+                  </div>
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-100 text-rose-800">
+                    Auditoría Médica
+                  </span>
+                </div>
+                <p className="text-xxs font-semibold text-slate-400 uppercase tracking-wider mb-1">Control de Recetas</p>
+                <h3 className="text-base font-bold text-slate-900 mb-2">Auditoría de Recetas y Plantillas</h3>
+                <p className="text-xs text-slate-500 mb-4 leading-relaxed">
+                  Ranking por cuartiles (Q1–Q4) de ítems predeterminados quitados, cumplimiento y plantillas estándar versionadas.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Cuartiles Q1–Q4</span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Ítems Quitados</span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Plantillas Versionadas</span>
                 </div>
               </button>
             )}

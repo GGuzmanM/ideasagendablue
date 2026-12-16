@@ -26,7 +26,7 @@ export interface NavItem {
 }
 
 // Conjuntos de permisos que hacen visible un hub (basta CUALQUIERA).
-export const HERRAMIENTAS_PERMS = ['exportar.usar', 'comunicaciones.gestionar', 'promociones.ver', 'promociones.gestionar', 'canales.gestionar', 'membresias.gestionar', 'config.editar'];
+export const HERRAMIENTAS_PERMS = ['exportar.usar', 'comunicaciones.gestionar', 'promociones.ver', 'promociones.gestionar', 'canales.gestionar', 'membresias.gestionar', 'config.editar', 'receta.favoritas.gestionar'];
 export const ADMIN_PERMS = ['profesionales.ver', 'servicios.ver', 'competencias.editar', 'auditoria.ver', 'membresias.gestionar', 'usuarios.ver', 'roles.editar', 'notificaciones.ver'];
 
 export const idea1NavItems: NavItem[] = [

@@ -47,6 +47,14 @@ const itemSchema = z.object({
   formaFarmaceutica: texto(60),
   dosis: texto(120), via: texto(60), frecuencia: texto(120), duracion: texto(120), cantidad: texto(60), indicaciones: texto(800),
 });
+const itemQuitadoSchema = z.object({
+  diagnosticoCie10Codigo: z.string().trim().min(1).max(16),
+  tratamientoDiagnosticoId: uuid.nullable().optional(),
+  itemNombre: z.string().trim().min(1).max(300),
+  tipoEvento: z.enum(['QUITADO', 'SIN_TRATAMIENTO_ORAL']).default('QUITADO'),
+  motivoCategoria: z.enum(['contraindicacion', 'criterio_medico', 'otro']),
+  motivoTexto: z.string().trim().min(20, 'El motivo clínico debe tener al menos 20 caracteres').max(1000),
+});
 const emitirSchema = z.object({
   atencionId: uuid,
   tipoDocumento: z.enum(['RECETA_MEDICA', 'INDICACIONES_PODOLOGICAS']).default('RECETA_MEDICA'),
@@ -55,6 +63,9 @@ const emitirSchema = z.object({
   vigenciaDias: z.number().int().min(1).max(365).nullable().optional(),
   items: z.array(itemSchema).min(1).max(30),
   reemplazaRecetaId: uuid.nullable().optional(), // «Editar»: la receta que esta corrige (queda anulada)
+  // Auditoría de ítems predeterminados quitados (solo RECETA_MEDICA)
+  predeterminadosTotal: z.number().int().min(0).max(200).nullable().optional(),
+  itemsQuitados: z.array(itemQuitadoSchema).max(100).optional(),
 });
 const anularSchema = z.object({ motivo: z.string().trim().min(5).max(500) });
 

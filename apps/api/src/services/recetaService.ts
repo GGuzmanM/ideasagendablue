@@ -33,6 +33,15 @@ export function codigoVerificacion(): string {
   return Array.from(b, (x) => alf[x % alf.length]).join('');
 }
 
+export interface ItemQuitadoEntrada {
+  diagnosticoCie10Codigo: string;
+  tratamientoDiagnosticoId?: string | null;
+  itemNombre: string;
+  tipoEvento?: 'QUITADO' | 'SIN_TRATAMIENTO_ORAL';
+  motivoCategoria: 'contraindicacion' | 'criterio_medico' | 'otro';
+  motivoTexto: string;
+}
+
 export interface ItemEntrada {
   tipo?: TipoItemReceta;
   diagnosticoCie10Codigo?: string | null;
@@ -210,10 +219,15 @@ export async function emitirReceta(p: Ctx & {
    *  y las indicaciones; lo anterior queda completo en la auditoría («editar_receta»). Antes (23-sep) se emitía otra y
    *  se anulaba esta; la clínica pidió conservar el número porque se edita para completar lo que faltó. */
   reemplazaRecetaId?: string | null;
+  predeterminadosTotal?: number | null;
+  itemsQuitados?: ItemQuitadoEntrada[];
 }) {
   const at = await prisma.atencionClinica.findUnique({
     where: { id: p.atencionId },
-    select: { id: true, citaId: true, sedeId: true, pacienteId: true, historiaClinicaId: true, profesionalId: true, estado: true },
+    select: {
+      id: true, citaId: true, sedeId: true, pacienteId: true, historiaClinicaId: true, profesionalId: true, estado: true,
+      historiaClinica: { select: { numero: true } },
+    },
   });
   if (!at) throw new AppError('Atención no encontrada', 404);
   // 05-oct-2026: el ADMIN corrige («Editar») siempre, aunque la atención esté cerrada o la cita ya no tenga médico.
@@ -291,6 +305,41 @@ export async function emitirReceta(p: Ctx & {
     });
   }
 
+  // Preparar registro de ítems predeterminados quitados (solo RECETA_MEDICA)
+  const quitadosLimpios = esReceta ? (p.itemsQuitados ?? []) : [];
+  const versionesPorDx = new Map<string, number>();
+  if (esReceta && quitadosLimpios.length > 0) {
+    const codigosDx = [...new Set(quitadosLimpios.map((q) => q.diagnosticoCie10Codigo))];
+    const ultimas = await prisma.plantillaDiagnosticoVersion.groupBy({
+      by: ['cie10Codigo'],
+      where: { cie10Codigo: { in: codigosDx } },
+      _max: { version: true },
+    });
+    for (const u of ultimas) {
+      if (u._max.version != null) versionesPorDx.set(u.cie10Codigo, u._max.version);
+    }
+  }
+  const predeterminadosTotal = esReceta && p.predeterminadosTotal != null ? p.predeterminadosTotal : null;
+  const predeterminadosQuitados = esReceta && (predeterminadosTotal != null || quitadosLimpios.length > 0)
+    ? quitadosLimpios.filter((q) => (q.tipoEvento ?? 'QUITADO') === 'QUITADO').length
+    : null;
+  const construirQuitadosCreate = () => quitadosLimpios.map((q) => ({
+    atencionId: at.id,
+    pacienteId: at.pacienteId,
+    historiaClinicaNumero: at.historiaClinica.numero,
+    sedeId: at.sedeId,
+    medicoProfesionalId: emisor.id,
+    medicoNombre: emisor.nombre,
+    usuarioId: p.usuarioId ?? null,
+    diagnosticoCie10Codigo: q.diagnosticoCie10Codigo.trim().toUpperCase(),
+    tratamientoDiagnosticoId: q.tratamientoDiagnosticoId ?? null,
+    itemNombre: q.itemNombre.trim(),
+    plantillaVersion: versionesPorDx.get(q.diagnosticoCie10Codigo.trim().toUpperCase()) ?? null,
+    tipoEvento: q.tipoEvento ?? 'QUITADO',
+    motivoCategoria: q.motivoCategoria,
+    motivoTexto: q.motivoTexto.trim(),
+  }));
+
   // EDITAR EN LA MISMA RECETA: con guarda de estado (si alguien la anuló en el mismo instante, no se toca nada).
   if (reemplaza) {
     const r0 = reemplaza;
@@ -300,10 +349,26 @@ export async function emitirReceta(p: Ctx & {
     await prisma.$transaction(async (tx) => {
       const u = await tx.receta.updateMany({
         where: { id: r0.id, estado: 'emitida' },
-        data: { indicacionesGenerales: limpiar(p.indicacionesGenerales), vigenciaDias: p.vigenciaDias ?? (esReceta ? 30 : null), emisorProfesionalId: emisor.id, emisorNombre: emisor.nombre, emisorRegistro: emisor.registro },
+        data: {
+          indicacionesGenerales: limpiar(p.indicacionesGenerales),
+          vigenciaDias: p.vigenciaDias ?? (esReceta ? 30 : null),
+          emisorProfesionalId: emisor.id,
+          emisorNombre: emisor.nombre,
+          emisorRegistro: emisor.registro,
+          ...(predeterminadosTotal != null ? { predeterminadosTotal } : {}),
+          ...(predeterminadosQuitados != null ? { predeterminadosQuitados } : {}),
+        },
       });
       if (u.count === 0) throw new AppError('Esa receta ya fue anulada: vuelve a abrirla', 409, 'YA_ANULADA');
-      await tx.receta.update({ where: { id: r0.id }, data: { items: { deleteMany: {}, create: itemsData } } });
+      await tx.receta.update({
+        where: { id: r0.id },
+        data: {
+          items: { deleteMany: {}, create: itemsData },
+          ...(esReceta && p.itemsQuitados !== undefined
+            ? { itemsQuitados: { deleteMany: {}, create: construirQuitadosCreate() } }
+            : {}),
+        },
+      });
       await auditEnTx(tx, {
         ...ctxAudit(p), citaId: at.citaId, accion: 'editar_receta', entidad: 'receta', entidadId: r0.id, sedeId: at.sedeId,
         antes: { numero: r0.numero, emisor: previa?.emisorNombre ?? null, indicacionesGenerales: previa?.indicacionesGenerales ?? null, vigenciaDias: previa?.vigenciaDias ?? null, items: (previa?.items ?? []).map(resumenItem) },
@@ -350,7 +415,10 @@ export async function emitirReceta(p: Ctx & {
         emisorProfesionalId: emisor.id, emisorUsuarioId: p.usuarioId ?? null, emisorNombre: emisor.nombre, emisorRegistro: emisor.registro,
         indicacionesGenerales: limpiar(p.indicacionesGenerales), vigenciaDias: p.vigenciaDias ?? (esReceta ? 30 : null),
         codigoVerificacion: codigoVerificacion(),
+        predeterminadosTotal,
+        predeterminadosQuitados,
         items: { create: itemsData },
+        ...(quitadosLimpios.length > 0 ? { itemsQuitados: { create: construirQuitadosCreate() } } : {}),
       },
     });
     await auditEnTx(tx, {

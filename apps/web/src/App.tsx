@@ -33,6 +33,7 @@ import { MembresiasVendidasPage } from './pages/herramientas/MembresiasVendidasP
 import { DiasEspecialesPage } from './pages/herramientas/DiasEspecialesPage';
 import { ConciliacionPage } from './pages/herramientas/ConciliacionPage';
 import { LogsServidorPage } from './pages/herramientas/LogsServidorPage';
+import { AuditoriaRecetasPage } from './pages/herramientas/AuditoriaRecetasPage';
 import { RecordatoriosPanel } from './pages/herramientas/RecordatoriosPanel';
 import { BaroSolicitudPage } from './pages/herramientas/BaroSolicitudPage';
 import { CombinacionesPage } from './pages/herramientas/CombinacionesPage';
@@ -135,7 +136,7 @@ export default function App() {
         <Route path="/pacientes-del-dia" element={<RequirePermiso permiso={['medico.autoasignar', 'medico.asignar']}><VisorPacientesPage /></RequirePermiso>} />
         <Route path="/historia-clinica/:pacienteId" element={<RequirePermiso permiso="hc.ver"><HistoriaClinicaPage /></RequirePermiso>} />
         <Route path="/horarios" element={<RequirePermiso permiso="horarios.ver"><HorariosRestriccionesPage /></RequirePermiso>} />
-        <Route path="/herramientas" element={<RequirePermiso permiso={['exportar.usar', 'comunicaciones.gestionar', 'promociones.ver', 'promociones.gestionar', 'canales.gestionar', 'membresias.gestionar', 'config.editar']}><HerramientasPage /></RequirePermiso>} />
+        <Route path="/herramientas" element={<RequirePermiso permiso={['exportar.usar', 'comunicaciones.gestionar', 'promociones.ver', 'promociones.gestionar', 'canales.gestionar', 'membresias.gestionar', 'config.editar', 'receta.favoritas.gestionar']}><HerramientasPage /></RequirePermiso>} />
         <Route path="/herramientas/almuerzos" element={<RequirePermiso permiso="horarios.editar"><AlmuerzosPage /></RequirePermiso>} />
         <Route path="/herramientas/confirmacion-mail" element={<RequirePermiso permiso="comunicaciones.gestionar"><ConfirmacionMailPage /></RequirePermiso>} />
         <Route path="/herramientas/horarios" element={<RequirePermiso permiso="horarios.editar"><HorariosPage /></RequirePermiso>} />
@@ -149,6 +150,7 @@ export default function App() {
         <Route path="/herramientas/dias-especiales" element={<RequirePermiso permiso="horarios.editar"><DiasEspecialesPage /></RequirePermiso>} />
         <Route path="/herramientas/conciliacion" element={<RequirePermiso permiso="config.editar"><ConciliacionPage /></RequirePermiso>} />
         <Route path="/herramientas/logs-servidor" element={<RequirePermiso permiso="config.editar"><LogsServidorPage /></RequirePermiso>} />
+        <Route path="/herramientas/auditoria-recetas" element={<RequirePermiso permiso={['config.editar', 'receta.favoritas.gestionar']}><AuditoriaRecetasPage /></RequirePermiso>} />
         <Route path="/herramientas/recordatorios" element={<RequirePermiso permiso="comunicaciones.gestionar"><RecordatoriosPanel /></RequirePermiso>} />
         <Route path="/herramientas/baro-solicitud" element={<RequirePermiso permiso="movimientos.editar"><BaroSolicitudPage /></RequirePermiso>} />
         <Route path="/herramientas/combinaciones" element={<RequirePermiso permiso="config.editar"><CombinacionesPage /></RequirePermiso>} />

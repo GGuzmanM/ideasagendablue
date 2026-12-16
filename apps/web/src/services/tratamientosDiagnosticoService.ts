@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
-import { catalogosApi, useTratamientosDiagnostico, type MedicamentoItem, type TipoTratamiento, type TratamientoDiagnostico } from '../api/catalogos';
+import { catalogosApi, useTratamientosDiagnostico, type MedicamentoItem, type ReglaPlantilla, type TipoTratamiento, type TratamientoDiagnostico } from '../api/catalogos';
 import { serviciosApi } from '../api';
 import { useAuthStore } from '../stores/authStore';
 
@@ -22,9 +22,23 @@ export interface FormTratamiento {
   medicamento: { id: string; etiqueta: string } | null; servicioId: string;
   // Posología por defecto (sale llena en la receta)
   dosis: string; via: string; frecuencia: string; duracion: string; indicaciones: string;
+  // Reglas de plantilla estándar (16-dic-2026)
+  regla: ReglaPlantilla;
+  grupoSeleccion: string;
+  grupoEtiqueta: string;
+  formaFarmaceutica: string;
+  pendienteCodigo: string;
+  pendienteNota: string;
+  requiereMotivoAlElegir: boolean;
+  esVarianteSinTratamiento: boolean;
+  resumenCambio: string;
 }
-const VACIO: FormTratamiento = { id: null, tratamiento: '', presentacion: '', aplicacion: '', tipo: 'MEDICAMENTO_OTC', marca: '', medicamento: null, servicioId: '',
-  dosis: '', via: '', frecuencia: '', duracion: '', indicaciones: '' };
+const VACIO: FormTratamiento = {
+  id: null, tratamiento: '', presentacion: '', aplicacion: '', tipo: 'MEDICAMENTO_OTC', marca: '', medicamento: null, servicioId: '',
+  dosis: '', via: '', frecuencia: '', duracion: '', indicaciones: '',
+  regla: 'CONDICIONAL', grupoSeleccion: '', grupoEtiqueta: '', formaFarmaceutica: '',
+  pendienteCodigo: '', pendienteNota: '', requiereMotivoAlElegir: false, esVarianteSinTratamiento: false, resumenCambio: '',
+};
 
 export function useGestionTratamientosDx(codigo: string) {
   const qc = useQueryClient();
@@ -35,6 +49,8 @@ export function useGestionTratamientosDx(codigo: string) {
     void qc.invalidateQueries({ queryKey: ['tratamientos-diagnostico'] });
     void qc.invalidateQueries({ queryKey: ['catalogo-cie10-admin'] });
     void qc.invalidateQueries({ queryKey: ['catalogo-cie10-frecuentes'] });
+    void qc.invalidateQueries({ queryKey: ['auditoria-recetas-plantillas'] });
+    void qc.invalidateQueries({ queryKey: ['auditoria-recetas-versiones', codigo] });
   };
 
   const [form, setForm] = useState<FormTratamiento | null>(null);
@@ -44,6 +60,15 @@ export function useGestionTratamientosDx(codigo: string) {
     medicamento: t.medicamento ? { id: t.medicamento.id, etiqueta: [t.medicamento.dci, t.medicamento.concentracion, t.medicamento.formaFarmaceutica].filter(Boolean).join(' ') } : null,
     servicioId: t.servicio?.id ?? '',
     dosis: t.dosis ?? '', via: t.via ?? '', frecuencia: t.frecuencia ?? '', duracion: t.duracion ?? '', indicaciones: t.indicaciones ?? '',
+    regla: t.regla ?? 'CONDICIONAL',
+    grupoSeleccion: t.grupoSeleccion ?? '',
+    grupoEtiqueta: t.grupoEtiqueta ?? '',
+    formaFarmaceutica: t.formaFarmaceutica ?? t.medicamento?.formaFarmaceutica ?? '',
+    pendienteCodigo: t.pendienteCodigo ?? '',
+    pendienteNota: t.pendienteNota ?? '',
+    requiereMotivoAlElegir: !!t.requiereMotivoAlElegir,
+    esVarianteSinTratamiento: !!t.esVarianteSinTratamiento,
+    resumenCambio: '',
   });
   const cambiar = (c: Partial<FormTratamiento>) => setForm((f) => (f ? { ...f, ...c } : f));
   /** Vincular al vademécum: el tipo pasa a ser el del catálogo (receta / venta libre / producto). */
@@ -65,11 +90,21 @@ export function useGestionTratamientosDx(codigo: string) {
   const guardarMut = useMutation({
     mutationFn: async () => {
       const f = form!;
+      const esGrupo = f.regla === 'ELEGIR_UNO' || f.regla === 'OPCIONAL_ELEGIR_UNO';
       const datos = {
         tratamiento: f.tratamiento.trim(), presentacion: f.presentacion.trim() || null, aplicacion: f.aplicacion.trim() || null,
         tipo: f.servicioId ? 'SERVICIO' as const : f.tipo, marca: f.marca.trim() || null,
         medicamentoId: f.servicioId ? null : f.medicamento?.id ?? null, servicioId: f.servicioId || null,
         dosis: f.dosis.trim() || null, via: f.via.trim() || null, frecuencia: f.frecuencia.trim() || null, duracion: f.duracion.trim() || null, indicaciones: f.indicaciones.trim() || null,
+        regla: f.regla,
+        grupoSeleccion: esGrupo ? (f.grupoSeleccion.trim().toUpperCase() || 'G1') : null,
+        grupoEtiqueta: esGrupo ? (f.grupoEtiqueta.trim() || null) : null,
+        formaFarmaceutica: f.formaFarmaceutica.trim() || null,
+        pendienteCodigo: f.pendienteCodigo.trim().toUpperCase() || null,
+        pendienteNota: f.pendienteCodigo.trim() ? (f.pendienteNota.trim() || null) : null,
+        requiereMotivoAlElegir: f.requiereMotivoAlElegir,
+        esVarianteSinTratamiento: f.esVarianteSinTratamiento,
+        ...(f.resumenCambio.trim() ? { resumenCambio: f.resumenCambio.trim() } : {}),
       };
       return f.id ? catalogosApi.editarTratamientoDiagnostico(f.id, datos) : catalogosApi.crearTratamientoDiagnostico({ cie10Codigo: codigo, ...datos });
     },

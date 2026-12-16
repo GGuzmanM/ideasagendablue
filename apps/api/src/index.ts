@@ -93,6 +93,8 @@ import videosPublicoRouter from './routes/videosPublico';
 import catalogosRouter from './routes/catalogos';
 import historiaClinicaRouter from './routes/historiaClinica';
 import recetasRouter from './routes/recetas';
+import auditoriaRecetasRouter from './routes/auditoriaRecetas';
+import { asegurarPlantillasEstandar } from './services/plantillasRecetaService';
 
 const app = express();
 const server = http.createServer(app);
@@ -264,6 +266,7 @@ app.use(`${v1}/videos`, videosPublicoRouter); // PÚBLICO (sin login): baja/reac
 app.use(`${v1}/catalogos`, catalogosRouter); // CIE-10 + medicamentos (base de la receta)
 app.use(`${v1}/historia-clinica`, historiaClinicaRouter); // Historia clínica (solo usuarios con hc.*)
 app.use(`${v1}/recetas`, recetasRouter); // Recetas médicas e indicaciones (receta.*)
+app.use(`${v1}/auditoria-recetas`, auditoriaRecetasRouter); // Auditoría de ítems quitados, cuartiles y plantillas (solo admin y medico_auditor)
 app.use(`${v1}/dispositivos`, dispositivosRouter); // Administración de aparatos de consultorio (dispositivos.gestionar)
 app.use(`${v1}/dispositivo`, dispositivoApiRouter); // API del aparato (botones INICIO/FIN), clave propia
 app.use(`${v1}/tiempos-tratamiento`, tiemposTratamientoRouter); // Reporte de tiempos reales de tratamiento
@@ -286,6 +289,7 @@ app.use(errorHandler);
 
 // ─── Socket.io ────────────────────────────────────────────────────────────────
 initSocket(server);
+void asegurarPlantillasEstandar();
 
 // ─── Recordatorios (Correo 2) + barrido de videos ─────────────────────────────
 if (USA_REDIS) {
