@@ -33,51 +33,57 @@ export function MotivoQuitarItemModal({
 
   return (
     <div
-      className="fixed inset-0 z-[150] bg-slate-950/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-[150] bg-slate-950/50 backdrop-blur-[2px] flex items-center justify-center p-4 animate-in fade-in duration-150"
       role="dialog"
       aria-modal="true"
       data-testid="modal-motivo-quitar-item"
     >
-      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
-        <div className="bg-amber-600 text-white px-5 py-4 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-amber-100">
-              Justificación clínica obligatoria
-            </p>
-            <h4 className="text-base font-bold mt-0.5">{data.titulo}</h4>
-            <p className="text-xs text-amber-50/90 mt-0.5">{data.subtitulo}</p>
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200/80 w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-150">
+        {/* Cabecera limpia estilo Limablue */}
+        <div className="px-5 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+              <span className="material-symbols-outlined text-[20px]">clinical_notes</span>
+            </div>
+            <div>
+              <h4 className="text-[15px] font-bold text-slate-900 leading-snug">{data.titulo}</h4>
+              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{data.subtitulo}</p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onCancelar}
             aria-label="Cancelar"
-            className="material-symbols-outlined text-white/80 hover:text-white text-xl"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
           >
-            close
+            <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
         <div className="p-5 space-y-4">
-          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-700">
-            <span className="font-semibold text-slate-900">Ítem:</span> {data.itemNombre}{' '}
-            <span className="text-slate-400">·</span>{' '}
-            <span className="font-mono font-bold text-indigo-700">{data.diagnosticoCie10Codigo}</span>
+          {/* Pill compacto del ítem afectado */}
+          <div className="rounded-xl bg-slate-50 border border-slate-200/70 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-800 truncate">{data.itemNombre}</span>
+            <span className="shrink-0 font-mono text-[11px] font-bold text-[#0044ab] bg-[#0044ab]/10 px-2 py-0.5 rounded-md">
+              {data.diagnosticoCie10Codigo}
+            </span>
           </div>
 
+          {/* Segmented control para subcategoría clínica */}
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-600 mb-2">
-              Motivo clínico *
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1.5">
+              Motivo clínico
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100/90">
               {(['contraindicacion', 'criterio_medico', 'otro'] as const).map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setCategoria(cat)}
-                  className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-all text-center ${
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-center ${
                     categoria === cat
-                      ? 'bg-amber-50 border-amber-500 text-amber-900 ring-1 ring-amber-400'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                      ? 'bg-white text-[#0044ab] shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {MOTIVO_CLINICO_LABEL[cat]}
@@ -86,13 +92,14 @@ export function MotivoQuitarItemModal({
             </div>
           </div>
 
+          {/* Detalle con barra de progreso sutil */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                Detalle del motivo clínico (mín. {MIN_CHARS} caracteres) *
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-[11px] font-semibold text-slate-600">
+                Sustento clínico (mín. {MIN_CHARS} caracteres)
               </label>
-              <span className={`text-[11px] font-semibold ${valido ? 'text-emerald-600' : 'text-amber-700'}`}>
-                {limpio.length} / {MIN_CHARS}
+              <span className={`text-[11px] font-semibold tabular-nums ${valido ? 'text-emerald-600' : 'text-slate-400'}`}>
+                {limpio.length}/{MIN_CHARS}
               </span>
             </div>
             <textarea
@@ -103,25 +110,24 @@ export function MotivoQuitarItemModal({
               autoFocus
               placeholder={
                 data.tipoEvento === 'SIN_TRATAMIENTO_ORAL'
-                  ? 'Ej. Paciente con antecedentes hepáticos / interacción medicamentosa que contraindica tratamiento oral.'
-                  : 'Ej. Paciente ya cuenta con el producto o presenta contraindicación clínica específica para este ítem.'
+                  ? 'Ej. Antecedente hepático o interacción medicamentosa que contraindica tratamiento oral…'
+                  : 'Ej. Contraindicación clínica específica o paciente ya cuenta con este tratamiento…'
               }
-              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#0044ab] focus:ring-2 focus:ring-[#0044ab]/15 transition-all resize-none"
             />
             {!valido && (
-              <p className="text-[11px] text-amber-700 mt-1">
-                Escribe al menos {faltan} carácter{faltan === 1 ? '' : 'es'} más para continuar. Sin motivo, no se puede{' '}
-                {data.tipoEvento === 'SIN_TRATAMIENTO_ORAL' ? 'seleccionar esta variante' : 'quitar el ítem'}.
+              <p className="text-[11px] text-slate-500 mt-1">
+                Faltan <b className="text-slate-700">{faltan}</b> carácter{faltan === 1 ? '' : 'es'} para poder confirmar.
               </p>
             )}
           </div>
         </div>
 
-        <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2">
           <button
             type="button"
             onClick={onCancelar}
-            className="px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-100"
+            className="px-3.5 py-2 rounded-xl text-slate-600 hover:bg-slate-200/60 text-xs font-semibold transition-colors"
           >
             Cancelar
           </button>
@@ -130,9 +136,9 @@ export function MotivoQuitarItemModal({
             disabled={!valido}
             onClick={() => onConfirmar(categoria, limpio)}
             data-testid="confirmar-motivo-quitar"
-            className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold hover:bg-amber-700 disabled:opacity-45 disabled:pointer-events-none shadow-sm"
+            className="px-4 py-2 rounded-xl bg-[#0044ab] hover:bg-[#00368a] text-white text-xs font-semibold disabled:opacity-40 disabled:pointer-events-none shadow-sm transition-colors"
           >
-            {data.tipoEvento === 'SIN_TRATAMIENTO_ORAL' ? 'Confirmar sin tratamiento oral' : 'Confirmar y quitar ítem'}
+            {data.tipoEvento === 'SIN_TRATAMIENTO_ORAL' ? 'Confirmar variante' : 'Confirmar y quitar'}
           </button>
         </div>
       </div>

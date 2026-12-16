@@ -160,8 +160,6 @@ const ITEMS_DOLOR_PLANTAR: ItemSemilla[] = [
     regla: 'PREDETERMINADO',
     marca: 'Baroflex',
     indicaciones: 'Plantilla personalizada según baropodometría.',
-    pendienteCodigo: 'PEND-6',
-    pendienteNota: 'Confirmar si va predeterminada en fascitis y metatarsalgia o solo en espolón.',
   },
   {
     tratamiento: 'Fisioterapia',
@@ -247,8 +245,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         formaFarmaceutica: 'solución',
         marca: 'Hibiclen',
         indicaciones: 'Lavado antiséptico de pies: aplicar sobre la piel, frotar suavemente y dejar actuar 1 minuto; luego enjuagar con agua tibia y secar con papel toalla.',
-        pendienteCodigo: 'PEND-2',
-        pendienteNota: 'Confirmar frecuencia en preventivo y código único de catálogo.',
       },
       {
         tratamiento: 'Kit Dr. Blue: desinfectante de calzado + limpiador de plantillas',
@@ -265,8 +261,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         marca: 'Isdin Si Nails',
         frecuencia: '1 vez al día',
         indicaciones: 'Tipo lapicero, 1 vez al día de preferencia por la mañana (alternativa Excinail).',
-        pendienteCodigo: 'PEND-1',
-        pendienteNota: 'Confirmar marca única por defecto: Isdin Si Nails o Excinail.',
       },
       {
         tratamiento: 'Isdin Ureadin 10',
@@ -322,16 +316,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         buscarMedicamentoDci: 'terbinafina',
       },
       {
-        tratamiento: 'Sin tratamiento oral',
-        tipo: 'PRODUCTO',
-        regla: 'ELEGIR_UNO',
-        grupoSeleccion: 'G1',
-        grupoEtiqueta: 'Tratamiento oral',
-        requiereMotivoAlElegir: true,
-        esVarianteSinTratamiento: true,
-        indicaciones: 'Receta solo con amorolfina + láser. Exige motivo clínico (por ejemplo, contraindicación).',
-      },
-      {
         tratamiento: 'Amorolfina 5 % laca ungueal',
         tipo: 'MEDICAMENTO_RX',
         regla: 'PREDETERMINADO',
@@ -341,8 +325,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         frecuencia: '2 veces por semana',
         duracion: '3 meses',
         indicaciones: 'Vía tópica, 2 veces por semana durante 3 meses. Aplicar en las noches, previa limpieza con quitaesmalte sin acetona.',
-        pendienteCodigo: 'PEND-3',
-        pendienteNota: 'Confirmar frecuencia (2 veces/sem vs 1-2 veces/sem) y duración contra ficha de Loceryl.',
         buscarMedicamentoDci: 'amorolfina',
       },
       {
@@ -374,8 +356,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         formaFarmaceutica: 'solución',
         marca: 'Hibiclen',
         indicaciones: 'Aseo de la piel: aplicar sobre la piel, frotar suavemente y dejar actuar 1 minuto; luego enjuagar con agua tibia y secar con papel toalla.',
-        pendienteCodigo: 'PEND-2',
-        pendienteNota: 'Confirmar frecuencia en onicomicosis y código de catálogo.',
       },
       {
         tratamiento: 'Kit Dr. Blue',
@@ -409,8 +389,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         frecuencia: '1 vez al día por las noches',
         duracion: '4 semanas',
         indicaciones: '1 vez al día por las noches, en planta y/o entre dedos, previo aseo y secado.',
-        pendienteCodigo: 'PEND-8',
-        pendienteNota: 'Confirmar duración (4 semanas vs 30 días) y alternativas en spray.',
         buscarMedicamentoDci: 'terbinafina',
       },
       {
@@ -442,8 +420,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         frecuencia: 'cada 24 horas',
         duracion: '30 días',
         indicaciones: '1 tableta por vía oral cada 24 horas durante 30 días.',
-        pendienteCodigo: 'PEND-8',
-        pendienteNota: 'Confirmar si terbinafina oral entra como condicional.',
         buscarMedicamentoDci: 'terbinafina',
       },
       {
@@ -601,8 +577,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         regla: 'PREDETERMINADO',
         duracion: '7 días',
         indicaciones: '7 días en clínica, o 5 a 7 días en casa con kit de curaciones. Paso a paso: lavar con suero, desinfectar con clorhexidina con gasa, lavar de nuevo con suero y secar, aplicar mupirocina, cubrir con gasa estéril e Hypafix.',
-        pendienteCodigo: 'PEND-4',
-        pendienteNota: 'Definir curaciones de uña encarnada: kit en casa o 7 días en clínica.',
       },
       {
         tratamiento: 'Curaciones interdiarias en el centro',
@@ -657,8 +631,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         marca: 'Drysol',
         via: 'tópica',
         indicaciones: 'Aplicación nocturna, previo aseo y piel seca: 1.ª semana diario, 2.ª semana interdiario, desde la 3.ª semana 1 vez por semana.',
-        pendienteCodigo: 'PEND-5',
-        pendienteNota: 'Confirmar si Drysol y Xerac AC se recetan como alternativas o juntos.',
       },
       {
         tratamiento: 'Cloruro de aluminio hexahidratado 6,25 % + alcohol',
@@ -670,8 +642,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         marca: 'Xerac AC',
         via: 'tópica',
         indicaciones: 'Mismo esquema que Drysol: 1.ª semana diario, 2.ª interdiario, desde la 3.ª 1 vez por semana.',
-        pendienteCodigo: 'PEND-5',
-        pendienteNota: 'Confirmar si Drysol y Xerac AC se recetan como alternativas o juntos.',
       },
       {
         tratamiento: 'Clorhexidina 2 % solución (Hibiclen)',
@@ -694,7 +664,7 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
   },
   {
     codigo: 'LB901',
-    descripcion: 'Pie diabético (código CIE-10 por confirmar)',
+    descripcion: 'Pie diabético',
     categoria: 'Pacientes de riesgo',
     items: [
       {
@@ -709,8 +679,6 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         tipo: 'SERVICIO',
         regla: 'PREDETERMINADO',
         indicaciones: 'Médicos y podólogos trabajando en equipo.',
-        pendienteCodigo: 'PEND-7',
-        pendienteNota: 'Aprobar contenido final de Pie diabético y definir código CIE-10 definitivo.',
       },
       {
         tratamiento: 'Curaciones diarias o interdiarias',
@@ -723,16 +691,12 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         tipo: 'SERVICIO',
         regla: 'PREDETERMINADO',
         indicaciones: 'Presión plantar para planificar la descarga.',
-        pendienteCodigo: 'PEND-7',
-        pendienteNota: 'Requiere validación médica final.',
       },
       {
         tratamiento: 'Descarga con fieltro',
         tipo: 'PRODUCTO',
         regla: 'PREDETERMINADO',
         indicaciones: 'Compensación para evitar presión sobre la herida.',
-        pendienteCodigo: 'PEND-7',
-        pendienteNota: 'Requiere validación médica final.',
       },
       {
         tratamiento: 'Antibioticoterapia',
@@ -745,16 +709,12 @@ export const PLANTILLAS_ESTANDAR_SEMILLA: PlantillaSemilla[] = [
         tipo: 'PRODUCTO',
         regla: 'CONDICIONAL',
         indicaciones: 'Si hay herida.',
-        pendienteCodigo: 'PEND-7',
-        pendienteNota: 'Requiere validación médica final.',
       },
       {
         tratamiento: 'Ecografía Doppler / ozono',
         tipo: 'SERVICIO',
         regla: 'CONDICIONAL',
         indicaciones: 'A criterio del médico.',
-        pendienteCodigo: 'PEND-7',
-        pendienteNota: 'Requiere validación médica final.',
       },
     ],
   },
@@ -868,6 +828,20 @@ export function asegurarPlantillasEstandar(): Promise<void> {
           })
         ).map((v) => v.cie10Codigo),
       );
+
+      // 16-dic-2026: «Sin tratamiento oral» y etiquetas PEND-n fueron solo notas del borrador, no se muestran en el sistema.
+      await prisma.tratamientoDiagnostico.updateMany({
+        where: { esVarianteSinTratamiento: true, activo: true, codigoErp: { startsWith: 'STD:' } },
+        data: { activo: false },
+      });
+      await prisma.tratamientoDiagnostico.updateMany({
+        where: { pendienteCodigo: { not: null } },
+        data: { pendienteCodigo: null, pendienteNota: null },
+      });
+      await prisma.cie10.updateMany({
+        where: { codigo: 'LB901', descripcion: 'Pie diabético (código CIE-10 por confirmar)' },
+        data: { descripcion: 'Pie diabético' },
+      });
 
       const faltantes = PLANTILLAS_ESTANDAR_SEMILLA.filter((p) => !yaVersionados.has(p.codigo));
       if (!faltantes.length) return;

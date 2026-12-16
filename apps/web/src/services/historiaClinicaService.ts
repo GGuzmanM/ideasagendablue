@@ -755,12 +755,17 @@ export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: T
       return;
     }
     const grupoClave = `${t.cie10Codigo}::${t.grupoSeleccion || 'G1'}`;
-    if (esReceta && (t.requiereMotivoAlElegir || t.esVarianteSinTratamiento)) {
-      setMotivoPendiente({ tipo: 'SIN_TRATAMIENTO_ORAL', tratamiento: t, grupoClave });
+    // Clic sobre la opción ya seleccionada → la desmarca (grupos G1/G2/G3 son opcionales: A, B o ninguno)
+    if (grupoElegido[grupoClave] === t.id) {
+      setGrupoElegido((prev) => {
+        const next = { ...prev };
+        delete next[grupoClave];
+        return next;
+      });
+      setItems((xs) => xs.filter((x) => x.grupoClave !== grupoClave));
       return;
     }
     setGrupoElegido((prev) => ({ ...prev, [grupoClave]: t.id }));
-    setItemsQuitados((qs) => qs.filter((q) => !(q.tipoEvento === 'SIN_TRATAMIENTO_ORAL' && q.diagnosticoCie10Codigo === t.cie10Codigo)));
     setItems((xs) => [
       ...xs.filter((x) => x.grupoClave !== grupoClave),
       construirItemDesdeTratamiento(t, t.cie10Codigo, { grupoClave }),
@@ -844,27 +849,8 @@ export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: T
     toast.success(`«${t.tratamiento}» restaurado en la receta`);
   };
 
-  // Grupos ELEGIR_UNO obligatorios sin elegir (bloquean emisión de RECETA_MEDICA)
-  const gruposFaltantes = useMemo(() => {
-    if (!esReceta || editando) return [] as Array<{ cie10: string; grupo: string; etiqueta: string }>;
-    const faltan: Array<{ cie10: string; grupo: string; etiqueta: string }> = [];
-    for (const [cie10, lista] of Object.entries(plantillasPorDx)) {
-      const porGrupo = new Map<string, string>();
-      for (const t of lista) {
-        if (t.regla === 'ELEGIR_UNO' && tratamientoPermitido(t)) {
-          const g = t.grupoSeleccion || 'G1';
-          if (!porGrupo.has(g)) porGrupo.set(g, t.grupoEtiqueta || g);
-        }
-      }
-      for (const [g, etiqueta] of porGrupo) {
-        if (!grupoElegido[`${cie10}::${g}`]) {
-          faltan.push({ cie10, grupo: g, etiqueta });
-        }
-      }
-    }
-    return faltan;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [esReceta, editando, plantillasPorDx, grupoElegido]);
+  // Los grupos G1/G2/G3 son excluyentes entre sí (A o B) pero opcionales: nunca bloquean la emisión.
+  const gruposFaltantes = useMemo(() => [] as Array<{ cie10: string; grupo: string; etiqueta: string }>, []);
 
   const predeterminadosTotal = useMemo(() => {
     if (!esReceta) return null;
@@ -971,7 +957,7 @@ export function useEmitirRecetaForm(atencion: AtencionCompleta, tipoDocumento: T
     }));
   }, [items, diagnosticos]);
 
-  const puedeGuardar = items.length > 0 && items.every((i) => (i.nombre ?? '').trim()) && (!esReceta || gruposFaltantes.length === 0);
+  const puedeGuardar = items.length > 0 && items.every((i) => (i.nombre ?? '').trim());
   const emitirMut = useMutation({
     mutationFn: () => recetasApi.emitir({
       atencionId: atencion.id, tipoDocumento, emisorProfesionalId: esReceta ? undefined : emisorProfesionalId || null,

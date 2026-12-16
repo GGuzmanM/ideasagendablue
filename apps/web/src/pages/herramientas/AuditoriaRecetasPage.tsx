@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { format, startOfMonth, startOfQuarter, startOfYear, subDays } from 'date-fns';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../stores/authStore';
@@ -13,10 +13,8 @@ import {
   type FiltroAuditoriaRecetas,
 } from '../../api/auditoriaRecetas';
 import {
-  catalogosApi,
   REGLA_PLANTILLA_LABEL,
   useTratamientosDiagnostico,
-  type TratamientoDiagnostico,
 } from '../../api/catalogos';
 import { TratamientosDiagnosticoDialog } from '../../components/historiaClinica/TratamientosDiagnosticoDialog';
 
@@ -146,23 +144,6 @@ export function AuditoriaRecetasPage() {
     queryFn: () => auditoriaRecetasApi.versiones(codigoActivo!),
     enabled: permitido && tab === 'plantillas' && verVersiones && !!codigoActivo,
     staleTime: 30_000,
-  });
-
-  const qc = useQueryClient();
-  const resolverPendMut = useMutation({
-    mutationFn: (t: TratamientoDiagnostico) =>
-      catalogosApi.editarTratamientoDiagnostico(t.id, {
-        pendienteCodigo: null,
-        pendienteNota: null,
-        resumenCambio: `Se resolvió ${t.pendienteCodigo} en «${t.tratamiento}»`,
-      }),
-    onSuccess: (_r, t) => {
-      void qc.invalidateQueries({ queryKey: ['tratamientos-diagnostico'] });
-      void qc.invalidateQueries({ queryKey: ['auditoria-recetas-plantillas'] });
-      void qc.invalidateQueries({ queryKey: ['auditoria-recetas-versiones'] });
-      toast.success(`${t.pendienteCodigo} marcado como resuelto`);
-    },
-    onError: (e: Error) => toast.error(e.message),
   });
 
   const exportarCsv = async () => {
@@ -759,7 +740,7 @@ export function AuditoriaRecetasPage() {
               <input
                 value={filtroPlantilla}
                 onChange={(e) => setFiltroPlantilla(e.target.value)}
-                placeholder="Buscar CIE-10, patología o PEND…"
+                placeholder="Buscar CIE-10 o patología…"
                 className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs outline-none focus:border-indigo-500"
               />
             </div>
@@ -784,11 +765,6 @@ export function AuditoriaRecetasPage() {
                         {p.versionActual > 0 && (
                           <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                             v{p.versionActual}
-                          </span>
-                        )}
-                        {p.pendientes.length > 0 && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
-                            {p.pendientes.length} PEND
                           </span>
                         )}
                       </div>
@@ -904,32 +880,11 @@ export function AuditoriaRecetasPage() {
                                   {t.formaFarmaceutica}
                                 </span>
                               )}
-                              {t.pendienteCodigo && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300">
-                                  {t.pendienteCodigo}
-                                </span>
-                              )}
                             </div>
                             {t.indicaciones && (
                               <p className="text-[11px] text-slate-600 leading-relaxed">{t.indicaciones}</p>
                             )}
-                            {t.pendienteCodigo && t.pendienteNota && (
-                              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
-                                <b>Pendiente ({t.pendienteCodigo}):</b> {t.pendienteNota}
-                              </p>
-                            )}
                           </div>
-                          {t.pendienteCodigo && (
-                            <button
-                              type="button"
-                              disabled={resolverPendMut.isPending}
-                              onClick={() => resolverPendMut.mutate(t)}
-                              className="shrink-0 px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold"
-                              title="Quitar etiqueta de pendiente y guardar nueva versión"
-                            >
-                              ✓ Resolver {t.pendienteCodigo}
-                            </button>
-                          )}
                         </div>
                       ))}
                     </div>

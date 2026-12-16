@@ -53,20 +53,13 @@ export function TratamientosDiagnosticoDialog({ codigo, descripcion, onClose }: 
                           <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
                             t.regla === 'PREDETERMINADO'
                               ? 'bg-emerald-100 text-emerald-800'
-                              : t.regla === 'ELEGIR_UNO'
+                              : t.regla === 'ELEGIR_UNO' || t.regla === 'OPCIONAL_ELEGIR_UNO'
                               ? 'bg-indigo-100 text-indigo-800'
-                              : t.regla === 'OPCIONAL_ELEGIR_UNO'
-                              ? 'bg-sky-100 text-sky-800'
                               : 'bg-slate-100 text-slate-600'
                           }`}>
                             {REGLA_PLANTILLA_LABEL[t.regla ?? 'CONDICIONAL']}
                             {t.grupoSeleccion ? ` (${t.grupoSeleccion})` : ''}
                           </span>
-                          {t.pendienteCodigo && (
-                            <span title={t.pendienteNota ?? 'Decisión abierta'} className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
-                              {t.pendienteCodigo}
-                            </span>
-                          )}
                         </div>
                         <p className="text-[11px] text-on-surface-variant">{t.presentacion || 'Sin presentación'}{t.formaFarmaceutica ? ` · Forma: ${t.formaFarmaceutica}` : ''}</p>
                         {(() => {
@@ -142,8 +135,7 @@ export function TratamientosDiagnosticoDialog({ codigo, descripcion, onClose }: 
                       <label className={LBL}>Regla</label>
                       <select value={f.regla} onChange={(e) => g.cambiar({ regla: e.target.value as ReglaPlantilla })} className={INPUT}>
                         <option value="PREDETERMINADO">Predeterminado (precarga)</option>
-                        <option value="ELEGIR_UNO">Elegir uno (obligatorio)</option>
-                        <option value="OPCIONAL_ELEGIR_UNO">Elegir uno (opcional)</option>
+                        <option value="ELEGIR_UNO">Elegir uno (A o B, opcional)</option>
                         <option value="CONDICIONAL">Condicional</option>
                       </select>
                     </div>
@@ -161,22 +153,8 @@ export function TratamientosDiagnosticoDialog({ codigo, descripcion, onClose }: 
                       <div><label className={LBL}>Nombre del grupo</label><input value={f.grupoEtiqueta} onChange={(e) => g.cambiar({ grupoEtiqueta: e.target.value })} placeholder="Ej. Tratamiento oral" className={INPUT} /></div>
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div><label className={LBL}>Etiqueta pendiente (PEND-n)</label><input value={f.pendienteCodigo} onChange={(e) => g.cambiar({ pendienteCodigo: e.target.value })} placeholder="Vacío = resuelto" className={INPUT} /></div>
-                    <div><label className={LBL}>Nota del pendiente</label><input value={f.pendienteNota} onChange={(e) => g.cambiar({ pendienteNota: e.target.value })} placeholder="Decisión abierta…" className={INPUT} /></div>
-                  </div>
-                  <div className="flex flex-wrap gap-3 text-xs text-slate-700 pt-1">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input type="checkbox" checked={f.requiereMotivoAlElegir} onChange={(e) => g.cambiar({ requiereMotivoAlElegir: e.target.checked })} className="accent-primary" />
-                      Exige motivo clínico al elegir
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input type="checkbox" checked={f.esVarianteSinTratamiento} onChange={(e) => g.cambiar({ esVarianteSinTratamiento: e.target.checked })} className="accent-primary" />
-                      Variante «Sin tratamiento»
-                    </label>
-                  </div>
                 </div>
-                <div><label className={LBL}>Motivo / nota de esta nueva versión (opcional)</label><input value={f.resumenCambio} onChange={(e) => g.cambiar({ resumenCambio: e.target.value })} placeholder="Ej. Se resuelve PEND-3 según ficha técnica" className={INPUT} /></div>
+                <div><label className={LBL}>Motivo / nota de esta nueva versión (opcional)</label><input value={f.resumenCambio} onChange={(e) => g.cambiar({ resumenCambio: e.target.value })} placeholder="Ej. Ajuste de frecuencia o alternativa terapéutica" className={INPUT} /></div>
                 <div><label className={LBL}>Servicio de la clínica (si es un servicio)</label>
                   <select value={f.servicioId} onChange={(e) => g.cambiar({ servicioId: e.target.value, ...(e.target.value ? { medicamento: null, tipo: 'SERVICIO' as const } : {}) })} className={INPUT}>
                     <option value="">— Ninguno —</option>

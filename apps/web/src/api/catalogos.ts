@@ -34,8 +34,8 @@ export const FORMAS_FARMACEUTICAS = [
 
 export const REGLA_PLANTILLA_LABEL: Record<ReglaPlantilla, string> = {
   PREDETERMINADO: 'Predeterminado',
-  ELEGIR_UNO: 'Elegir uno (obligatorio)',
-  OPCIONAL_ELEGIR_UNO: 'Elegir uno (opcional)',
+  ELEGIR_UNO: 'Elegir uno (A o B)',
+  OPCIONAL_ELEGIR_UNO: 'Elegir uno (A o B)',
   CONDICIONAL: 'Condicional',
 };
 

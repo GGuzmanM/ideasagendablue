@@ -264,14 +264,6 @@ export function EmitirRecetaModal({ atencion, tipoDocumento, recetaAEditar = nul
                                     Predeterminado
                                   </span>
                                 )}
-                                {it.pendienteCodigo && (
-                                  <span
-                                    title={it.pendienteNota ?? 'Decisión abierta en plantilla'}
-                                    className="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300"
-                                  >
-                                    {it.pendienteCodigo}
-                                  </span>
-                                )}
                               </span>
                               {f.diagnosticos.length > 1 && (
                                 <select title="Mover a otro diagnóstico" value={it.diagnosticoCie10Codigo ?? ''} onChange={(e) => f.actualizarItem(it.key, { diagnosticoCie10Codigo: e.target.value || null })} className="text-[11px] bg-surface-container-low border border-outline-variant/40 rounded-md px-1.5 py-1 max-w-[130px]">
@@ -360,15 +352,6 @@ export function EmitirRecetaModal({ atencion, tipoDocumento, recetaAEditar = nul
                 <textarea value={f.indicacionesGenerales} onChange={(e) => f.setIndicacionesGenerales(e.target.value)} rows={2} maxLength={1500} className={INPUT} placeholder={f.esReceta ? 'Ej. Suspender y consultar ante molestias digestivas intensas o ictericia.' : 'Ej. Mantener los pies secos; volver a control en 15 días.'} />
               </div>
             </div>
-            {f.esReceta && f.gruposFaltantes.length > 0 && (
-              <div className="px-5 py-2.5 bg-amber-50 border-t border-amber-200 text-xs text-amber-900 flex items-center gap-2 shrink-0" data-testid="aviso-grupos-faltantes">
-                <span className="material-symbols-outlined text-base text-amber-700">warning</span>
-                <span>
-                  Debes elegir una opción antes de emitir:{' '}
-                  <b>{f.gruposFaltantes.map((g) => `${g.cie10} · ${g.grupo} (${g.etiqueta})`).join('; ')}</b>
-                </span>
-              </div>
-            )}
             <div className="p-5 border-t border-outline-variant/30 flex gap-3 bg-surface-container-low/40 shrink-0">
               <button type="button" onClick={onClose} className="flex-1 px-5 py-2.5 border border-outline-variant rounded-xl font-bold text-sm text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer">Cancelar</button>
               <button type="button" onClick={() => void f.emitir()} disabled={!f.puedeGuardar || f.emitirMut.isPending || f.chequeando}
