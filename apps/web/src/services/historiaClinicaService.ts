@@ -1664,6 +1664,11 @@ export function useFotoUrl(fotoId: string | undefined) {
   return { url: data ?? null, cargando: isLoading };
 }
 
+/** Todas las fotos del paciente, de todas sus citas (antes y después, visor). */
+export function useFotosDelPaciente(pacienteId: string | undefined) {
+  return useQuery({ queryKey: ['fotos-paciente', pacienteId], queryFn: () => historiaClinicaApi.fotosDePaciente(pacienteId!), enabled: !!pacienteId, staleTime: 60_000 });
+}
+
 export function useFotosClinicas(atencion: AtencionCompleta | null, puedeRegistrar: boolean) {
   const invalidar = useInvalidarHistoriaClinica();
   const atencionId = atencion?.id;
@@ -1763,19 +1768,12 @@ export function useFotosClinicas(atencion: AtencionCompleta | null, puedeRegistr
   const [pedalActivo, setPedalActivoRaw] = useState<boolean>(() => { try { return localStorage.getItem('limablue-pedal-fotos') === '1'; } catch { return false; } });
   const setPedalActivo = (v: boolean) => { setPedalActivoRaw(v); try { localStorage.setItem('limablue-pedal-fotos', v ? '1' : '0'); } catch { /* sin almacenamiento */ } };
 
-  // Antes / después: todas las fotos del paciente; se elige zona y dos fotos (por defecto primera y última).
-  const { data: todas = [] } = useQuery({ queryKey: ['fotos-paciente', pacienteId], queryFn: () => historiaClinicaApi.fotosDePaciente(pacienteId!), enabled: !!pacienteId, staleTime: 60_000 });
+  // Todas las fotos del paciente: antes y después, foto fantasma y zonas ya usadas.
+  const { data: todas = [] } = useFotosDelPaciente(pacienteId);
   const zonas = [...new Set(todas.map((f) => (f.zona ?? '').trim()).filter(Boolean))];
   // Sugerencias para la zona: las ya usadas con este paciente y las del podograma (mismos nombres → el
   // historial por zona y el antes/después las encuentran).
   const sugerenciasZona = [...new Set([...zonas, ...ZONAS_PIE.map((z) => z.etiqueta)])];
-  const [zonaComparar, setZonaComparar] = useState<string>('');
-  const enZona: FotoPaciente[] = todas.filter((f) => !zonaComparar || (f.zona ?? '').trim().toLowerCase() === zonaComparar.toLowerCase());
-  const [antesId, setAntesId] = useState<string | null>(null);
-  const [despuesId, setDespuesId] = useState<string | null>(null);
-  const antes = enZona.find((f) => f.id === antesId) ?? enZona[0] ?? null;
-  const despues = enZona.find((f) => f.id === despuesId) ?? (enZona.length > 1 ? enZona[enZona.length - 1] : null);
-  const elegirZona = (z: string) => { setZonaComparar(z); setAntesId(null); setDespuesId(null); };
 
   return {
     fotos, cerrada, puedeEditar,
@@ -1783,7 +1781,7 @@ export function useFotosClinicas(atencion: AtencionCompleta | null, puedeRegistr
     pendientes, agregarArchivos, actualizarPendiente, guardarPendiente, guardarTodas, descartarPendiente, aplicarATodas, guardando,
     fantasmaAbierta, setFantasmaAbierta, capturarFantasma,
     subirMut, eliminarMut, editarMut,
-    todas, zonas, sugerenciasZona, zonaComparar, elegirZona, enZona, antes, despues, setAntesId, setDespuesId,
+    todas, sugerenciasZona,
   };
 }
 

@@ -333,7 +333,7 @@ export function FichaPacientePage() {
             </div>
           </div>
 
-          {fichaPreviaQ.data && <FichaPreviaCard ficha={fichaPreviaQ.data} />}
+          {fichaPreviaQ.data && <FichaPreviaCard ficha={fichaPreviaQ.data} pacienteId={id} />}
 
           {/* Bento Grid: Datos + Notas */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-grid-gutter">

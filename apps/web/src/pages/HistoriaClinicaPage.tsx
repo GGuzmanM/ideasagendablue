@@ -2,7 +2,7 @@
 // Izquierda: paciente, alergias, accesos, "Nueva atención" y tabla de atenciones.
 // Derecha: pestañas Evolución · Receta · Antecedentes y alergias (+ próximas: procedimientos, escalas, podograma, consentimientos).
 // Vista PURA: toda la lógica vive en services/historiaClinicaService.ts.
-import { useEffect, useRef, useState, type PointerEvent as EventoPuntero, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as EventoPuntero, type ReactNode } from 'react';
 import { MedicoDeLaCita } from '../components/agenda/MedicoDeLaCita';
 import { esRolMedico } from '../utils/rolesMedico';
 import { leerVistaUnica, leerHcV2 } from '../utils/vistaHc';
@@ -30,7 +30,9 @@ import { RevisarDictadoDialog } from '../components/historiaClinica/RevisarDicta
 import { useInvalidarControles } from '../services/controlesService';
 import { BotonHistorialGenexis } from '../components/pacientes/HistorialGenexis';
 import type { HistorialGenexisRegistro } from '../api';
-import { ComparadorFotos } from '../components/historiaClinica/ComparadorFotos';
+import { CompararCitas } from '../components/historiaClinica/CompararCitas';
+import { fotoParaVisor } from '../components/historiaClinica/fotoEtiqueta';
+import { citasConFotos, parejaInicial } from '../utils/citasFotos';
 import { PanelCuerpo3D, PanelEscalasFisio } from '../components/historiaClinica/PanelCuerpo3D';
 import { marcasCorporalesDe } from '../components/historiaClinica/useMapaCorporal';
 import { PanelTratamientoFisio, type PatologiaPrevia } from '../components/historiaClinica/PanelTratamientoFisio';
@@ -50,12 +52,12 @@ import { ZONAS_PIE, coordZona, zonaPorId } from '../utils/zonasPie';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useHistoriaClinicaPage, useMotivoAnamnesis, useAntecedentesAlergias, useRecetasAtencion, useEscalas, usePodograma, useMiniaturaPodograma, useFotosClinicas, useFotoUrl, MF_ETIQUETAS, IWGDF_CONTROL, type TabHc } from '../services/historiaClinicaService';
 import type { FotoPendiente, CamposPendiente } from '../stores/fotosPendientesStore';
-import { VISTA_SILUETA_LABEL, TIPO_ANTECEDENTE_LABEL, TIPO_NOTA_LABEL, TIPO_PROCEDIMIENTO_LABEL, TIPOS_PROCEDIMIENTO_FORMULARIO, TIPO_ESCALA_LABEL, TIPO_LESION_LABEL, COLOR_LESION, etiquetaLesion, PIE_LABEL, VISTAS_PODOGRAMA, VISTA_PODOGRAMA_LABEL, CATEGORIA_FOTO_LABEL, edadDe, nombreProfesional, type AtencionClinica, type AtencionCompleta, type TipoAntecedente, type TipoNota, type SeveridadAlergia, type TipoProcedimiento, type TipoEscala, type TipoLesion, type MarcaPodograma, type VistaSilueta, type AnotacionPodograma, type ImagenPodograma, type VistaPodograma, type CategoriaFoto, type FotoClinica, type Pie } from '../api/historiaClinica';
+import { VISTA_SILUETA_LABEL, TIPO_ANTECEDENTE_LABEL, TIPO_NOTA_LABEL, TIPO_PROCEDIMIENTO_LABEL, TIPOS_PROCEDIMIENTO_FORMULARIO, TIPO_ESCALA_LABEL, TIPO_LESION_LABEL, COLOR_LESION, etiquetaLesion, PIE_LABEL, VISTAS_PODOGRAMA, VISTA_PODOGRAMA_LABEL, CATEGORIA_FOTO_LABEL, edadDe, nombreProfesional, type AtencionClinica, type AtencionCompleta, type TipoAntecedente, type TipoNota, type SeveridadAlergia, type TipoProcedimiento, type TipoEscala, type TipoLesion, type MarcaPodograma, type VistaSilueta, type AnotacionPodograma, type ImagenPodograma, type VistaPodograma, type CategoriaFoto, type FotoClinica, type FotoPaciente, type Pie } from '../api/historiaClinica';
 import { TIPO_DOC_LABEL } from '../api/recetas';
 import { historiaClinicaApi, ORIGEN_CONTROL_LABEL, type NotaErp } from '../api/historiaClinica';
 import toast from 'react-hot-toast';
 import { useConfirmarQuitar } from '../components/historiaClinica/DialogoConfirmar';
-import { FotoAmpliable, type FotoVisor } from '../components/historiaClinica/VisorFoto';
+import { FotoAmpliable, VisorFoto, type FotoVisor } from '../components/historiaClinica/VisorFoto';
 import { faltantesAtencion } from '../utils/faltantesAtencion';
 import { usePendientesConsentimiento } from '../services/firmarConsentimientoService';
 import { fmtFechaLima } from '../utils/fechas';
@@ -1356,13 +1358,13 @@ const MODOS_EDITAR: [ModoSilueta, string, string][] = [['punto', 'location_on', 
 const MODOS_VER: [ModoSilueta, string, string][] = [['punto', 'visibility', 'Ver'], ['historial', 'history', 'Historial']];
 type Pod = ReturnType<typeof usePodograma>;
 
-function FotoHistorial({ id }: { id: string }) {
+function FotoHistorial({ id, pacienteId }: { id: string; pacienteId?: string }) {
   const { url } = useFotoUrl(id);
-  return <FotoAmpliable foto={{ id }} className="w-14 h-10 rounded-md overflow-hidden bg-surface-container-low border border-outline-variant/30 shrink-0 inline-block">{url && <img src={url} alt="" className="w-full h-full object-cover" />}</FotoAmpliable>;
+  return <FotoAmpliable foto={{ id }} pacienteId={pacienteId} className="w-14 h-10 rounded-md overflow-hidden bg-surface-container-low border border-outline-variant/30 shrink-0 inline-block">{url && <img src={url} alt="" className="w-full h-full object-cover" />}</FotoAmpliable>;
 }
 
 /** Modo Historial: zonas con registros (todas las visitas) y la línea de tiempo de la zona elegida. */
-function HistorialZona({ pod }: { pod: Pod }) {
+function HistorialZona({ pod, pacienteId }: { pod: Pod; pacienteId: string }) {
   const sel = pod.zonaHist;
   const porFecha = new Map<string, EventoZona[]>();
   for (const e of pod.eventosZonaHist) { if (!porFecha.has(e.fecha)) porFecha.set(e.fecha, []); porFecha.get(e.fecha)!.push(e); }
@@ -1402,7 +1404,7 @@ function HistorialZona({ pod }: { pod: Pod }) {
                         <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: e.color }} />
                         <span className="material-symbols-outlined text-sm text-on-surface-variant" title={FUENTE_LABEL[e.fuente]}>{FUENTE_ICONO[e.fuente]}</span>
                         <span className="flex-1">{e.texto}</span>
-                        {e.fotoId && <FotoHistorial id={e.fotoId} />}
+                        {e.fotoId && <FotoHistorial id={e.fotoId} pacienteId={pacienteId} />}
                       </li>
                     ))}
                   </ul>
@@ -1660,7 +1662,7 @@ function PanelPodograma({ h, a }: { h: H; a: AtencionCompleta }) {
               ...(['izquierdo', 'derecho'] as const).flatMap((pie) => trazosComoLeyenda(pod.dibujoDe(pod.vistaSilueta, pie), pie === 'izquierdo' ? 'Izq' : 'Der')),
               ...pod.marcas.filter((m) => (m.vista ?? 'plantar') === pod.vistaSilueta).map((m) => ({ tipo: m.tipoLesion, color: COLOR_LESION[m.tipoLesion], nota: m.nota, clase: 'punto' as const, lugar: m.pie === 'izquierdo' ? 'Izq' : 'Der' })),
             ])} ocultos={pod.capasOcultas} onAlternar={pod.alternarCapa} onMostrarTodo={pod.mostrarTodasCapas} />}
-            {pod.modoSilueta === 'historial' && <HistorialZona pod={pod} />}
+            {pod.modoSilueta === 'historial' && <HistorialZona pod={pod} pacienteId={a.pacienteId} />}
             {/* Guardar / Descartar el dibujo: barra pegada abajo mientras haya cambios */}
             {pod.puedeEditar && pod.dibujoSucio && pod.modoSilueta !== 'pintar' && (
               <div className="mt-3 flex items-center justify-end gap-2 rounded-xl border border-primary/30 bg-primary/5 p-2">
@@ -1734,11 +1736,11 @@ function PanelPodograma({ h, a }: { h: H; a: AtencionCompleta }) {
 }
 
 // ─── 1.8 · Fotos clínicas por atención + 1.9 antes/después ──────────────────
-function MiniaturaFoto({ foto, fotos, puedeEditar, onEliminar, onMedir }: { foto: FotoClinica; fotos: FotoVisor[]; puedeEditar: boolean; onEliminar: () => void; onMedir?: () => void }) {
+function MiniaturaFoto({ foto, fotos, pacienteId, puedeEditar, onEliminar, onMedir }: { foto: FotoClinica; fotos: FotoVisor[]; pacienteId: string; puedeEditar: boolean; onEliminar: () => void; onMedir?: () => void }) {
   const { url } = useFotoUrl(foto.id);
   return (
     <div className="rounded-xl border border-outline-variant/30 overflow-hidden bg-surface-container-lowest">
-      <FotoAmpliable foto={fotoParaVisor(foto)} fotos={fotos} className="relative block w-full aspect-[4/3] bg-surface-container-low overflow-hidden">
+      <FotoAmpliable foto={fotoParaVisor(foto)} fotos={fotos} pacienteId={pacienteId} className="relative block w-full aspect-[4/3] bg-surface-container-low overflow-hidden">
         {url ? <img src={url} alt={foto.zona ?? 'Foto clínica'} className="w-full h-full object-cover" /> : <Skeleton className="w-full h-full" />}
         <span className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-black/50 text-white material-symbols-outlined text-lg flex items-center justify-center" aria-hidden>zoom_in</span>
       </FotoAmpliable>
@@ -1754,11 +1756,6 @@ function MiniaturaFoto({ foto, fotos, puedeEditar, onEliminar, onMedir }: { foto
     </div>
   );
 }
-
-const etiquetaFoto = (x: { tomadaEn: string; zona: string | null; categoria: CategoriaFoto; pie: Pie | null }) =>
-  `${fmtFechaLima(x.tomadaEn)} · ${x.zona || CATEGORIA_FOTO_LABEL[x.categoria]}${x.pie ? ` · ${PIE_LABEL[x.pie]}` : ''}`;
-
-const fotoParaVisor = (x: FotoClinica): FotoVisor => ({ id: x.id, titulo: etiquetaFoto(x) + (x.descripcion ? ` · ${x.descripcion}` : '') });
 
 type FotosHc = ReturnType<typeof useFotosClinicas>;
 
@@ -1811,12 +1808,29 @@ function FotoPorGuardar({ p, f }: { p: FotoPendiente; f: FotosHc }) {
   );
 }
 
+/** Antes y después del paciente entre sus citas (17-dic-2026): a cada lado se elige la cita; tocar una foto la abre en grande. */
+function AntesDespues({ pacienteId, atencionId, fotos }: { pacienteId: string; atencionId: string; fotos: FotoPaciente[] }) {
+  const [enGrande, setEnGrande] = useState<{ antesId: string; despuesId: string } | null>(null);
+  const cerrar = useCallback(() => setEnGrande(null), []);
+  const citas = useMemo(() => citasConFotos(fotos), [fotos]);
+  const par = useMemo(() => parejaInicial(citas, citas.find((c) => c.atencionId === atencionId)?.fotos.slice(-1)[0]?.id), [citas, atencionId]);
+  return (
+    <section className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5">
+      <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface flex items-center mb-1"><span className="material-symbols-outlined mr-2 text-primary">compare</span>Antes y después</h3>
+      <p className="text-xs text-on-surface-variant mb-3">Elige la cita de cada lado para mostrarle al paciente cómo ha ido cambiando.</p>
+      {par
+        // La clave rehace el par cuando se guarda o se quita una foto.
+        ? <CompararCitas key={fotos.map((x) => x.id).join()} citas={citas} inicial={par} onAmpliar={setEnGrande} />
+        : <p className="text-sm text-on-surface-variant">Se necesitan al menos dos fotos del paciente para comparar.</p>}
+      {enGrande && <VisorFoto fotos={[]} pacienteId={pacienteId} comparar={enGrande} onCerrar={cerrar} />}
+    </section>
+  );
+}
+
 function PanelFotos({ h, a }: { h: H; a: AtencionCompleta }) {
   const f = useFotosClinicas(a, h.puedeRegistrar);
   const camRef = useRef<HTMLInputElement>(null);
   const galRef = useRef<HTMLInputElement>(null);
-  const antesUrl = useFotoUrl(f.antes?.id);
-  const despuesUrl = useFotoUrl(f.despues?.id);
   const quitar = useConfirmarQuitar();
   // Pedal Bluetooth (o teclado): con el pedal activo, Av Pág o las flechas disparan "Tomar foto".
   // Un pedal de pasar páginas es un teclado de un botón; no se toma si se está escribiendo en un campo.
@@ -1884,42 +1898,12 @@ function PanelFotos({ h, a }: { h: H; a: AtencionCompleta }) {
         <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface flex items-center mb-3"><span className="material-symbols-outlined mr-2 text-primary">photo_library</span>Fotos de esta atención ({f.fotos.length})</h3>
         {f.fotos.length === 0 && <p className="text-sm text-on-surface-variant">Sin fotos en esta atención.{f.puedeEditar ? ' Toca «Tomar foto» arriba; la foto queda «por guardar» hasta que la guardes.' : ''}</p>}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {f.fotos.map((foto) => <MiniaturaFoto key={foto.id} foto={foto} fotos={f.fotos.map(fotoParaVisor)} puedeEditar={f.puedeEditar} onEliminar={() => quitar.pedir('¿Quitar esta foto?', 'Deja de verse en la historia (el archivo se conserva).', () => f.eliminarMut.mutate(foto.id))} onMedir={f.puedeEditar && foto.categoria === 'lesion' ? () => f.setFotoMedir(foto) : undefined} />)}
+          {f.fotos.map((foto) => <MiniaturaFoto key={foto.id} foto={foto} fotos={f.fotos.map(fotoParaVisor)} pacienteId={a.pacienteId} puedeEditar={f.puedeEditar} onEliminar={() => quitar.pedir('¿Quitar esta foto?', 'Deja de verse en la historia (el archivo se conserva).', () => f.eliminarMut.mutate(foto.id))} onMedir={f.puedeEditar && foto.categoria === 'lesion' ? () => f.setFotoMedir(foto) : undefined} />)}
         </div>
       </section>
       {quitar.dialogo}
 
-      <section className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-5">
-        <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface flex items-center mb-1"><span className="material-symbols-outlined mr-2 text-primary">compare</span>Antes / después</h3>
-        <p className="text-xs text-on-surface-variant mb-3">Compara dos fotos de la misma zona, de esta u otras atenciones del paciente. Ideal para mostrarle al paciente cómo va el tratamiento.</p>
-        {f.todas.length < 2 ? (
-          <p className="text-sm text-on-surface-variant">Se necesitan al menos dos fotos del paciente para comparar.</p>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
-              <div><label className={LBL}>Zona</label>
-                <select value={f.zonaComparar} onChange={(e) => f.elegirZona(e.target.value)} className={INPUT}>
-                  <option value="">Todas las zonas</option>
-                  {f.zonas.map((z) => <option key={z} value={z}>{z}</option>)}
-                </select>
-              </div>
-              <div><label className={LBL}>Antes</label>
-                <select value={f.antes?.id ?? ''} onChange={(e) => f.setAntesId(e.target.value)} className={INPUT}>
-                  {f.enZona.map((x) => <option key={x.id} value={x.id}>{etiquetaFoto(x)}</option>)}
-                </select>
-              </div>
-              <div><label className={LBL}>Después</label>
-                <select value={f.despues?.id ?? ''} onChange={(e) => f.setDespuesId(e.target.value)} className={INPUT}>
-                  {f.enZona.map((x) => <option key={x.id} value={x.id}>{etiquetaFoto(x)}</option>)}
-                </select>
-              </div>
-            </div>
-            {f.antes && f.despues && f.antes.id !== f.despues.id
-              ? <ComparadorFotos urlAntes={antesUrl.url} urlDespues={despuesUrl.url} etiquetaAntes={`Antes · ${fmtFechaLima(f.antes.tomadaEn)}`} etiquetaDespues={`Después · ${fmtFechaLima(f.despues.tomadaEn)}`} />
-              : <p className="text-sm text-on-surface-variant">Elige dos fotos distintas.</p>}
-          </>
-        )}
-      </section>
+      <AntesDespues pacienteId={a.pacienteId} atencionId={a.id} fotos={f.todas} />
       {f.fantasmaAbierta && <CamaraFantasma referencias={f.todas} onCapturar={f.capturarFantasma} onClose={() => f.setFantasmaAbierta(false)} />}
       {f.fotoMedir && (
         <MedidorUlcera fotoId={f.fotoMedir.id} titulo={`${f.fotoMedir.zona || 'Foto'}${f.fotoMedir.pie ? ` · ${PIE_LABEL[f.fotoMedir.pie]}` : ''} · ${fmtFecha(f.fotoMedir.tomadaEn)}`}

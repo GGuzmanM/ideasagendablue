@@ -12,11 +12,11 @@ const CHIP: Record<NivelBandera, string> = {
   info: 'bg-sky-100 text-sky-800 border-sky-200',
 };
 
-function FotoMini({ id, zona, fecha }: { id: string; zona: string | null; fecha: string }) {
+function FotoMini({ id, zona, fecha, pacienteId }: { id: string; zona: string | null; fecha: string; pacienteId?: string }) {
   const { url } = useFotoUrl(id);
   return (
     <div className="flex items-center gap-2">
-      <FotoAmpliable foto={{ id, titulo: `Foto anterior${zona ? `: ${zona}` : ''} · ${fmtFechaLima(fecha)}` }} className="w-16 h-12 rounded-lg overflow-hidden bg-surface-container-low shrink-0 border border-outline-variant/30">
+      <FotoAmpliable foto={{ id, titulo: `Foto anterior${zona ? `: ${zona}` : ''} · ${fmtFechaLima(fecha)}` }} pacienteId={pacienteId} className="w-16 h-12 rounded-lg overflow-hidden bg-surface-container-low shrink-0 border border-outline-variant/30">
         {url && <img src={url} alt={zona ?? 'Foto anterior'} className="w-full h-full object-cover" />}
       </FotoAmpliable>
       <span className="text-[11px] text-on-surface-variant">Foto anterior{zona ? `: ${zona}` : ''} · {fmtFechaLima(fecha)}</span>
@@ -24,7 +24,7 @@ function FotoMini({ id, zona, fecha }: { id: string; zona: string | null; fecha:
   );
 }
 
-export function FichaPreviaCard({ ficha, cargando }: { ficha: FichaPrevia | undefined; cargando?: boolean }) {
+export function FichaPreviaCard({ ficha, cargando, pacienteId }: { ficha: FichaPrevia | undefined; cargando?: boolean; pacienteId?: string }) {
   if (cargando && !ficha) return <div className="rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-3 text-xs text-on-surface-variant">Cargando ficha previa…</div>;
   if (!ficha) return null;
   const sesiones = ficha.sesionesPendientes.reduce((n, q) => n + q.restantes, 0);
@@ -76,7 +76,7 @@ export function FichaPreviaCard({ ficha, cargando }: { ficha: FichaPrevia | unde
         {ficha.sesionesPendientes.map((q) => <p key={q.nombre}><span className="text-on-surface-variant">Sesiones:</span> {q.nombre} · <b>{q.restantes}</b> de {q.total} por usar</p>)}
         {lineaGenexis}
       </div>
-      {ficha.fotoAnterior && <FotoMini id={ficha.fotoAnterior.id} zona={ficha.fotoAnterior.zona} fecha={ficha.fotoAnterior.tomadaEn} />}
+      {ficha.fotoAnterior && <FotoMini id={ficha.fotoAnterior.id} zona={ficha.fotoAnterior.zona} fecha={ficha.fotoAnterior.tomadaEn} pacienteId={pacienteId} />}
     </div>
   );
 }

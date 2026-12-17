@@ -313,6 +313,11 @@ packages/shared/     ← tipos TypeScript compartidos
   **Procedimientos fuera de la receta médica**: la plantilla ya no los ofrece (`esProcedimientoClinico`: matricectomía, ortonixia, retiros, extracción,
   cauterización, infiltración); se registran en «Registrar procedimiento». Las filas siguen en la base y en «Gestionar»; las indicaciones no cambian.
   Las indicaciones podológicas y los diagnósticos sin plantilla estándar siguen con la tabla de checks (`TratamientosDiagnosticoPanel.tsx`).
+- **Antes y después de las fotos por CITA (17-dic-2026, pedido de los médicos)**: solo pantalla (sin migración ni cambios de API: usa
+  `GET /historia-clinica/paciente/:id/fotos`, hook `useFotosDelPaciente`). `VisorFoto` con `pacienteId` deja cambiar de cita sin salir y trae
+  «Antes y después»; `CompararCitas.tsx` es lo mismo a pantalla completa y en la pestaña Fotos (cita y foto por lado, zoom por lado con
+  `LienzoFoto`, o «Encimadas» con `ComparadorFotos`: antes a la IZQUIERDA). Reglas puras en `web/src/utils/citasFotos.ts` (par inicial = la foto
+  que se ve contra la misma zona más antigua de otra cita; al cambiar de cita se queda en la misma zona). Tests: `citas-fotos`.
 - **Cambiar tratamiento en cita doble (13-nov-2026)**: `PATCH /citas/:id/tratamiento` cambia UNA mitad (`cambiarTratamientoBloque` en `routes/citas.ts`).
   Reglas en `services/tratamientoBloque.ts`: 2.º servicio = extra activo de `combinaciones_permitidas` para el ancla de la PRINCIPAL (fila con
   `servicioAnclaId` null = ancla global); 1.er servicio = un ancla que permita el 2.º actual y de la MISMA duración (con una sola ancla: solo cambia su tipo).

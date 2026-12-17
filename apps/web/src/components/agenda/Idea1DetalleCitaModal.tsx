@@ -1413,7 +1413,7 @@ El otro servicio de la cita doble no cambia.
             </div>
 
             {/* Ficha previa de 10 segundos (2.8): lo que hay que saber antes de entrar (solo con hc.ver) */}
-            {puedeVerHc && <FichaPreviaCard ficha={fichaPrevia} cargando={cargandoFicha} />}
+            {puedeVerHc && <FichaPreviaCard ficha={fichaPrevia} cargando={cargandoFicha} pacienteId={cita.pacienteId} />}
 
             {/* HISTORIA CLÍNICA: único toque de la agenda al módulo clínico. Solo visible con hc.ver y
                 cuando el paciente ya fue atendido (llegó / en atención / completada). */}
