@@ -116,13 +116,15 @@ export function useCie10Frecuentes(enabled = true) {
 }
 
 /** Tratamientos habituales de un diagnóstico. */
+/** Consulta de los tratamientos de un diagnóstico: la misma para uno (hook) o para varios a la vez (`useQueries` en la receta). */
+export const opcionesTratamientosDiagnostico = (codigo: string | null | undefined, inactivos = false) => ({
+  queryKey: ['tratamientos-diagnostico', codigo, inactivos],
+  queryFn: () => catalogosApi.tratamientosDiagnostico(codigo!, inactivos),
+  enabled: !!codigo,
+  staleTime: 300_000,
+});
 export function useTratamientosDiagnostico(codigo: string | null | undefined, inactivos = false) {
-  return useQuery({
-    queryKey: ['tratamientos-diagnostico', codigo, inactivos],
-    queryFn: () => catalogosApi.tratamientosDiagnostico(codigo!, inactivos),
-    enabled: !!codigo,
-    staleTime: 300_000,
-  });
+  return useQuery(opcionesTratamientosDiagnostico(codigo, inactivos));
 }
 
 /** Valor "retrasado": cambia 300 ms después de que el usuario deja de escribir. */

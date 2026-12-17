@@ -225,6 +225,7 @@ export function FichaPacientePage() {
   const abrirDetalle = (c: any) => {
     setCitaDetalle({
       ...c,
+      pacienteId: c.pacienteId ?? paciente.id, // las próximas llegan sin él: pedía los consentimientos de «undefined»
       sedeId: c.sedeId ?? c.sede?.id,
       profesionalId: c.profesionalId ?? c.profesional?.id ?? null,
       paciente: { ...paciente },

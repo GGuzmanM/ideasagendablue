@@ -3,6 +3,7 @@
 import { TIPO_PROCEDIMIENTO_LABEL, PIE_LABEL, type FichaPrevia, type NivelBandera } from '../../api/historiaClinica';
 import { useFotoUrl } from '../../services/historiaClinicaService';
 import { fmtFechaDia, fmtFechaLima } from '../../utils/fechas';
+import { FotoAmpliable } from './VisorFoto';
 
 const fmt = fmtFechaDia;
 const CHIP: Record<NivelBandera, string> = {
@@ -15,9 +16,9 @@ function FotoMini({ id, zona, fecha }: { id: string; zona: string | null; fecha:
   const { url } = useFotoUrl(id);
   return (
     <div className="flex items-center gap-2">
-      <div className="w-16 h-12 rounded-lg overflow-hidden bg-surface-container-low shrink-0 border border-outline-variant/30">
+      <FotoAmpliable foto={{ id, titulo: `Foto anterior${zona ? `: ${zona}` : ''} · ${fmtFechaLima(fecha)}` }} className="w-16 h-12 rounded-lg overflow-hidden bg-surface-container-low shrink-0 border border-outline-variant/30">
         {url && <img src={url} alt={zona ?? 'Foto anterior'} className="w-full h-full object-cover" />}
-      </div>
+      </FotoAmpliable>
       <span className="text-[11px] text-on-surface-variant">Foto anterior{zona ? `: ${zona}` : ''} · {fmtFechaLima(fecha)}</span>
     </div>
   );

@@ -299,6 +299,20 @@ packages/shared/     ← tipos TypeScript compartidos
 - **Hallazgos por capa (26-nov-2026)**: `capa: 'musculos'` (sin valor = piel) y `estructuras` (músculos / huesos que tocó el pincel, máx. 8;
   solo en músculos). La clave de un hallazgo es capa + zona + tipo y lo de una capa no se dibuja en la otra. A BodyParts3D le faltan el recto
   del abdomen, el dorsal ancho, el masetero y los músculos de la cara.
+- **Receta por plantilla: solo lo marcado (17-dic-2026, reunión con los médicos)**: reglas PURAS en `web/src/utils/recetaPlantilla.ts` (test
+  `receta-plantilla`); las usa `useEmitirRecetaForm`. Nada se carga al abrir: tocar un diagnóstico marca su plantilla (al EDITAR una receta no).
+  Marcar / desmarcar es un clic, SIN motivo: `receta_items_quitados` se sigue guardando (ranking por cuartiles) con `criterio_medico` y la
+  observación opcional (`motivoTexto` puede ser ''). Un producto no se repite entre diagnósticos (`claveItem`: fármaco + forma, o nombre
+  normalizado); «Quitar todo» por diagnóstico con «Deshacer». Uña encarnada (L60.0): ortonixia va sola; matricectomía, solo antibiótico y
+  analgésico. Las notas internas («Posología a definir…», «Alternativa…») no se imprimen; si falta la dosis se propone la del vademécum y se
+  avisa. Las opciones que venían juntas en un ítem se separan al arrancar (`SEPARACIONES_PLANTILLA` en `plantillasRecetaService.ts`,
+  idempotente, sin migración: desactiva 3 filas, crea 9 y una versión nueva de L60.0). Fotos en grande con zoom: `VisorFoto.tsx`.
+  **Pantalla (17-dic-2026, «más dinámica y fácil»)**: una sola columna: arriba se elige (botones de diagnóstico, sin repetir códigos: se
+  pueden MARCAR VARIOS, y volver a tocar uno lo desmarca y saca lo suyo, con «Deshacer»; se despliega la plantilla de uno a la vez; la plantilla como preguntas en `PlantillaGuiada.tsx`) y abajo la lista de ítems con su
+  dosis a la vista. El dueño descartó las tarjetas de diagnóstico y la columna lateral «Tu receta»: no volver a ponerlas.
+  **Procedimientos fuera de la receta médica**: la plantilla ya no los ofrece (`esProcedimientoClinico`: matricectomía, ortonixia, retiros, extracción,
+  cauterización, infiltración); se registran en «Registrar procedimiento». Las filas siguen en la base y en «Gestionar»; las indicaciones no cambian.
+  Las indicaciones podológicas y los diagnósticos sin plantilla estándar siguen con la tabla de checks (`TratamientosDiagnosticoPanel.tsx`).
 - **Cambiar tratamiento en cita doble (13-nov-2026)**: `PATCH /citas/:id/tratamiento` cambia UNA mitad (`cambiarTratamientoBloque` en `routes/citas.ts`).
   Reglas en `services/tratamientoBloque.ts`: 2.º servicio = extra activo de `combinaciones_permitidas` para el ancla de la PRINCIPAL (fila con
   `servicioAnclaId` null = ancla global); 1.er servicio = un ancla que permita el 2.º actual y de la MISMA duración (con una sola ancla: solo cambia su tipo).

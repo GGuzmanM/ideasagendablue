@@ -17,7 +17,7 @@ export function ConsentimientoDeLaCita({ cita }: { cita: { id: string; pacienteI
   const activa = !['cancelada', 'no_show', 'reprogramada'].includes((cita.estado || '').toLowerCase());
 
   const { data: pendientes = [] } = useQuery({ queryKey: pendientesCitaKey(cita.id), queryFn: () => consentimientosApi.pendientesDeCita(cita.id), enabled: puedeVer && activa, staleTime: 30_000 });
-  const { data: todos = [] } = useQuery({ queryKey: consentimientosPacienteKey(cita.pacienteId), queryFn: () => consentimientosApi.dePaciente(cita.pacienteId), enabled: puedeVer, staleTime: 30_000 });
+  const { data: todos = [] } = useQuery({ queryKey: consentimientosPacienteKey(cita.pacienteId), queryFn: () => consentimientosApi.dePaciente(cita.pacienteId), enabled: puedeVer && !!cita.pacienteId, staleTime: 30_000 });
   const deEstaCita = todos.filter((x) => x.citaId === cita.id);
   if (!puedeVer || (!pendientes.length && !deEstaCita.length && !puedeFirmar)) return null;
 

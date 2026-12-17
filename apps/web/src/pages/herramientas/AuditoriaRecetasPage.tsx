@@ -220,7 +220,7 @@ export function AuditoriaRecetasPage() {
           <div>
             <h1 className="text-base font-bold text-slate-900">Auditoría de Recetas y Plantillas Estándar</h1>
             <p className="text-xs text-slate-500">
-              Ranking por cuartiles (Q1–Q4), ítems predeterminados quitados con motivo clínico y plantillas versionadas por CIE-10
+              Ranking por cuartiles (Q1–Q4), ítems predeterminados quitados (observación opcional) y plantillas versionadas por CIE-10
             </p>
           </div>
         </div>
@@ -390,7 +390,7 @@ export function AuditoriaRecetasPage() {
                   <p className="text-[11px] font-bold uppercase text-slate-400">Ítems quitados</p>
                   <p className="text-2xl font-extrabold text-rose-600 mt-1">{resumen.kpis.itemsQuitados}</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    {resumen.kpis.sinTratamientoOral > 0 ? `+ ${resumen.kpis.sinTratamientoOral} «Sin tratamiento oral»` : 'Todos con motivo clínico'}
+                    {resumen.kpis.sinTratamientoOral > 0 ? `+ ${resumen.kpis.sinTratamientoOral} «Sin tratamiento oral»` : 'De los que traía la plantilla'}
                   </p>
                 </div>
                 <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -523,7 +523,7 @@ export function AuditoriaRecetasPage() {
                                 }}
                                 className="text-indigo-700 hover:underline font-semibold"
                               >
-                                Ver motivos →
+                                Ver detalle →
                               </button>
                             </td>
                           </tr>
@@ -625,7 +625,7 @@ export function AuditoriaRecetasPage() {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
               <h2 className="text-sm font-bold text-slate-900">
-                Registro detallado de ítems quitados y justificaciones clínicas
+                Registro detallado de ítems quitados y observaciones
               </h2>
               <span className="text-xs text-slate-500">
                 {quitados?.total ?? 0} registro(s)
@@ -681,7 +681,7 @@ export function AuditoriaRecetasPage() {
                           <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 mb-1">
                             {MOTIVO_CLINICO_LABEL[it.motivoCategoria] ?? it.motivoCategoriaLabel}
                           </span>
-                          <p className="text-slate-700 leading-relaxed">{it.motivoTexto}</p>
+                          <p className={`leading-relaxed ${it.motivoTexto ? 'text-slate-700' : 'text-slate-400'}`}>{it.motivoTexto || 'Sin observación'}</p>
                         </td>
                         <td className="px-3 py-3 text-right whitespace-nowrap">
                           <button

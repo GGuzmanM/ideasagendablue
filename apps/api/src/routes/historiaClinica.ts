@@ -368,7 +368,10 @@ router.get('/consentimientos/contexto', ...verHc, async (req, res) => {
 // Consentimientos que FALTAN para una cita (aviso en el detalle de la cita y en la atención).
 router.get('/citas/:citaId/consentimientos-pendientes', ...verHc, async (req, res) => {
   const citaId = uuid.parse(req.params.citaId);
-  await autorizarOrigen(req, { citaId });
+  // LECTURA: también el médico de otra sede que puede abrir la historia del paciente (firmar sigue pidiendo la sede).
+  const cita = await prisma.cita.findFirst({ where: { id: citaId, deletedAt: null }, select: { sedeId: true, pacienteId: true } });
+  if (!cita) throw new AppError('Cita no encontrada', 404);
+  await hc.assertLecturaClinica(req, cita);
   res.json(await cs.pendientesDeCita(citaId));
 });
 

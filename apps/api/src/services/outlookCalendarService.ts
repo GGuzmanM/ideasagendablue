@@ -15,6 +15,7 @@
  */
 import { prisma } from '../db';
 import { notificarCitaGmailProfesional, notificarReunionGmailProfesional } from './agendaGmailProfesional';
+import { fechaDb, hoyLimaStr } from '../utils/fechaLima';
 
 const TZ = 'America/Lima';
 const tenantId = () => process.env.AZURE_TENANT_ID;
@@ -196,13 +197,27 @@ async function soltarEventoDeOtroBuzon(citaId: string, eventId: string, buzonAct
 // ── Orquestador no bloqueante usado por las rutas ───────────────────────────────
 type Accion = 'crear' | 'actualizar' | 'cancelar';
 
+/**
+ * Invitaciones por correo que nunca salieron porque el servidor no tiene Redis («…incr is not a function», hasta dic-2026).
+ * Decisión del dueño (17-dic-2026): se quedan así. No se mandan atrasadas al corregir el error: solo se avisa de las citas
+ * nuevas y de los cambios que se hagan de aquí en adelante. Se reconocen por el texto del error guardado (sin migración).
+ */
+const ERROR_SIN_REDIS = 'incr is not a function';
+const avisoNuncaEnviado = (error: string | null) => !!error && error.includes(ERROR_SIN_REDIS);
+
 export async function sincronizarCitaOutlook(accion: Accion, citaId: string): Promise<void> {
   try {
     const cita = await prisma.cita.findUnique({
       where: { id: citaId },
       include: { profesional: true, solicitadoProfesional: true, paciente: true, sede: true, servicio: true },
     });
-    if (!cita || !cita.profesional) return;
+    if (!cita) return;
+    // Nada que sincronizar (sin profesional, sin buzón, o cancelada que nunca tuvo evento): se limpia el error anterior.
+    // Antes quedaba puesto para siempre y esas citas llenaban el lote del reintentador (50 de 50 fallidas, 17-dic-2026).
+    const nadaQueHacer = async () => {
+      if (cita.outlookSyncError) await prisma.cita.update({ where: { id: citaId }, data: { outlookSyncError: null } });
+    };
+    if (!cita.profesional) return await nadaQueHacer();
 
     // Persona REAL que atiende: en baro "Solo X" la cita vive en una MÁQUINA (profesionalId =
     // "Baro 1") y el médico pedido va en solicitadoProfesional — el calendario es el de ESA
@@ -227,6 +242,8 @@ export async function sincronizarCitaOutlook(accion: Accion, citaId: string): Pr
     }
 
     if (destinoAgenda && !(esBuzonTenant && outlookConfigurado())) {
+      // Confirmarla o cancelarla no la «revive»: solo un cambio de día, hora o profesional ('actualizar') se avisa.
+      if (accion !== 'actualizar' && avisoNuncaEnviado(cita.outlookSyncError)) return;
       await notificarCitaGmailProfesional(accion, cita, destinoAgenda);
       return;
     }
@@ -235,14 +252,14 @@ export async function sincronizarCitaOutlook(accion: Accion, citaId: string): Pr
     // tenant si lo hay, o el mapeo por nombre (compat. Daniel Doy sin emailAgenda).
     if (!outlookConfigurado()) return; // inerte si no hay credenciales Azure
     const email = esBuzonTenant ? destinoAgenda! : emailOutlookDeProfesional(persona.nombres, persona.apellidos);
-    if (!email) return;
+    if (!email) return await nadaQueHacer();
 
     // Cancelar: borrar el evento si existe y limpiar el id.
     if (accion === 'cancelar') {
       if (cita.outlookEventId) {
         await eliminarEvento(email, cita.outlookEventId);
         await prisma.cita.update({ where: { id: citaId }, data: { outlookEventId: null, outlookSyncError: null } });
-      }
+      } else await nadaQueHacer();
       return;
     }
 
@@ -300,7 +317,12 @@ function eventoReunionPayload(r: ReunionParaOutlook) {
 export async function sincronizarReunionOutlook(accion: Accion, bloqueoId: string): Promise<void> {
   try {
     const b = await prisma.bloqueoAgenda.findUnique({ where: { id: bloqueoId }, include: { profesional: true } });
-    if (!b || !b.profesional || !b.esReunion || !b.horaInicio || !b.horaFin) return;
+    if (!b) return;
+    const nadaQueHacer = async () => { // igual que en las citas: sin esto el error queda puesto para siempre
+      if (b.outlookSyncError) await prisma.bloqueoAgenda.update({ where: { id: bloqueoId }, data: { outlookSyncError: null } });
+    };
+    if (!b.esReunion) return; // en los bloqueos importados `outlookSyncError` guarda marcas propias: no tocarlas
+    if (!b.profesional || !b.horaInicio || !b.horaFin) return await nadaQueHacer();
     const fecha = b.fechaInicio.toISOString().slice(0, 10);
 
     // Mismo ruteo que las citas: buzón del tenant + Azure → Graph directo; externo o
@@ -308,6 +330,7 @@ export async function sincronizarReunionOutlook(accion: Accion, bloqueoId: strin
     const destinoAgenda = b.profesional.emailAgenda;
     const esBuzonTenant = !!destinoAgenda && /@limablue\.com$/i.test(destinoAgenda);
     if (destinoAgenda && !(esBuzonTenant && outlookConfigurado())) {
+      if (accion !== 'actualizar' && avisoNuncaEnviado(b.outlookSyncError)) return; // igual que en las citas
       await notificarReunionGmailProfesional(accion, { id: b.id, fechaInicio: b.fechaInicio, horaInicio: b.horaInicio, horaFin: b.horaFin, motivo: b.motivo }, destinoAgenda);
       return;
     }
@@ -315,14 +338,14 @@ export async function sincronizarReunionOutlook(accion: Accion, bloqueoId: strin
     // Canal Graph (requiere credenciales Azure).
     if (!outlookConfigurado()) return;
     const email = esBuzonTenant ? destinoAgenda! : emailOutlookDeProfesional(b.profesional.nombres, b.profesional.apellidos);
-    if (!email) return;
+    if (!email) return await nadaQueHacer();
     const r: ReunionParaOutlook = { motivo: b.motivo, fecha, horaInicio: b.horaInicio, horaFin: b.horaFin };
 
     if (accion === 'cancelar') {
       if (b.outlookEventId) {
         await eliminarEvento(email, b.outlookEventId);
         await prisma.bloqueoAgenda.update({ where: { id: bloqueoId }, data: { outlookEventId: null, outlookSyncError: null } });
-      }
+      } else await nadaQueHacer();
       return;
     }
 
@@ -348,12 +371,14 @@ const ESTADOS_CANCELADOS = ['cancelada', 'no_show', 'reprogramada'];
  * (`outlookSyncError != null`). Elige la acción según el estado actual de la cita:
  * cancelada/no-show/reprogramada → borra el evento; el resto → crea/actualiza.
  * `sincronizarCitaOutlook` limpia `outlookSyncError` cuando tiene éxito.
+ * Solo de HOY en adelante, y sin los avisos que nunca salieron por la falta de Redis (`ERROR_SIN_REDIS`): no se mandan atrasados.
  */
 export async function reintentarOutlookFallidos(limite = 50): Promise<{ intentadas: number; ok: number; fallidas: number }> {
   if (!outlookConfigurado()) return { intentadas: 0, ok: 0, fallidas: 0 };
 
+  const hoy = fechaDb(hoyLimaStr());
   const citas = await prisma.cita.findMany({
-    where: { outlookSyncError: { not: null }, deletedAt: null },
+    where: { outlookSyncError: { not: null }, deletedAt: null, fecha: { gte: hoy }, NOT: { outlookSyncError: { contains: ERROR_SIN_REDIS } } },
     select: { id: true, estado: true },
     orderBy: { actualizadoEn: 'asc' },
     take: limite,
@@ -369,7 +394,7 @@ export async function reintentarOutlookFallidos(limite = 50): Promise<{ intentad
 
   // Reuniones (BloqueoAgenda) cuya sincronización falló: reintentar crear/actualizar.
   const reuniones = await prisma.bloqueoAgenda.findMany({
-    where: { esReunion: true, outlookSyncError: { not: null }, deletedAt: null },
+    where: { esReunion: true, outlookSyncError: { not: null }, deletedAt: null, fechaInicio: { gte: hoy }, NOT: { outlookSyncError: { contains: ERROR_SIN_REDIS } } },
     select: { id: true },
     orderBy: { actualizadoEn: 'asc' },
     take: limite,

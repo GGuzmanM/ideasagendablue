@@ -807,6 +807,85 @@ export async function registrarVersionPlantilla(
   });
 }
 
+/**
+ * 17-dic-2026 (pedido de los médicos): estas opciones venían juntas en un solo ítem («Dicloxacilina, clindamicina o
+ * ciprofloxacino») y así salían impresas. Se separan en una por producto, enlazadas al vademécum (de ahí sale la
+ * posología sugerida, que el médico revisa). `medicamentoId`: si no existe en ese vademécum, queda sin enlace.
+ */
+export interface SeparacionPlantilla {
+  codigoErp: string;
+  nombreOriginal: string;
+  opciones: { tratamiento: string; medicamentoId?: string; formaFarmaceutica?: string; indicaciones?: string }[];
+}
+export const SEPARACIONES_PLANTILLA: SeparacionPlantilla[] = [
+  {
+    codigoErp: 'STD:L60.0#3',
+    nombreOriginal: 'Ortonixia (Onyfix, hilos PTF, botones)',
+    opciones: [
+      { tratamiento: 'Ortonixia con Onyfix', indicaciones: 'Procedimiento en clínica.' },
+      { tratamiento: 'Ortonixia con hilos PTF', indicaciones: 'Procedimiento en clínica.' },
+    ],
+  },
+  {
+    codigoErp: 'STD:L60.0#5',
+    nombreOriginal: 'Dicloxacilina, clindamicina o ciprofloxacino',
+    opciones: [
+      { tratamiento: 'Dicloxacilina 500 mg cápsula', medicamentoId: 'dicloxacilina-500-mg-capsula', formaFarmaceutica: 'cápsula' },
+      { tratamiento: 'Clindamicina 300 mg cápsula', medicamentoId: 'clindamicina-300-mg-capsula', formaFarmaceutica: 'cápsula' },
+      { tratamiento: 'Ciprofloxacino 500 mg tableta', medicamentoId: 'ciprofloxacino-500-mg-tableta', formaFarmaceutica: 'tableta' },
+    ],
+  },
+  {
+    codigoErp: 'STD:L60.0#7',
+    nombreOriginal: 'Paracetamol, ketoprofeno, naproxeno o ibuprofeno',
+    opciones: [
+      { tratamiento: 'Paracetamol 500 mg tableta', medicamentoId: 'paracetamol-500-mg-tableta', formaFarmaceutica: 'tableta' },
+      { tratamiento: 'Ketoprofeno' },
+      { tratamiento: 'Naproxeno 550 mg tableta', medicamentoId: 'naproxeno-550-mg-tableta', formaFarmaceutica: 'tableta' },
+      { tratamiento: 'Ibuprofeno 400 mg tableta', medicamentoId: 'ibuprofeno-400-mg-tableta', formaFarmaceutica: 'tableta' },
+    ],
+  },
+];
+
+/** Idempotente: solo actúa si el ítem junto sigue activo y con su nombre original (no pisa lo editado en «Gestionar»). */
+async function separarOpcionesJuntas(): Promise<void> {
+  const originales = await prisma.tratamientoDiagnostico.findMany({
+    where: { activo: true, OR: SEPARACIONES_PLANTILLA.map((s) => ({ codigoErp: s.codigoErp, tratamiento: s.nombreOriginal })) },
+  });
+  if (!originales.length) return;
+  const ids = SEPARACIONES_PLANTILLA.flatMap((s) => s.opciones.map((o) => o.medicamentoId)).filter((x): x is string => !!x);
+  const existentes = new Set((await prisma.medicamento.findMany({ where: { id: { in: ids }, activo: true }, select: { id: true } })).map((m) => m.id));
+  await prisma.$transaction(async (tx) => {
+    const tocados = new Set<string>();
+    for (const o of originales) {
+      const sep = SEPARACIONES_PLANTILLA.find((s) => s.codigoErp === o.codigoErp)!;
+      const nuevos = sep.opciones.map((op, i) => ({ op, codigoErp: `${sep.codigoErp}.${i + 1}` }));
+      // Ya se separó antes (alguien reactivó el original a mano): se respeta.
+      if (await tx.tratamientoDiagnostico.count({ where: { codigoErp: { in: nuevos.map((n) => n.codigoErp) } } })) continue;
+      const u = await tx.tratamientoDiagnostico.updateMany({ where: { id: o.id, activo: true }, data: { activo: false } });
+      if (u.count === 0) continue;
+      for (const { op, codigoErp } of nuevos) {
+        await tx.tratamientoDiagnostico.create({
+          data: {
+            cie10Codigo: o.cie10Codigo, codigoErp, orden: o.orden, tratamiento: op.tratamiento, tipo: o.tipo,
+            regla: o.regla, grupoSeleccion: o.grupoSeleccion, grupoEtiqueta: o.grupoEtiqueta,
+            formaFarmaceutica: op.formaFarmaceutica ?? null, via: o.via, indicaciones: op.indicaciones ?? null,
+            medicamentoId: op.medicamentoId && existentes.has(op.medicamentoId) ? op.medicamentoId : null, activo: true,
+          },
+        });
+      }
+      tocados.add(o.cie10Codigo);
+    }
+    for (const cie10Codigo of tocados) {
+      await registrarVersionPlantilla(tx, {
+        cie10Codigo,
+        resumenCambio: 'Opciones separadas por producto: ortonixia, antibióticos y analgésicos (pedido de los médicos, 17-dic-2026)',
+        creadoEtiqueta: 'Ajuste del sistema',
+      });
+    }
+  });
+}
+
 let inicializacionEnCurso: Promise<void> | null = null;
 
 /**
@@ -844,7 +923,7 @@ export function asegurarPlantillasEstandar(): Promise<void> {
       });
 
       const faltantes = PLANTILLAS_ESTANDAR_SEMILLA.filter((p) => !yaVersionados.has(p.codigo));
-      if (!faltantes.length) return;
+      if (!faltantes.length) { await separarOpcionesJuntas(); return; }
 
       // Precarga ligera de medicamentos activos para enlazar vademécum cuando coincida DCI + forma
       const meds = await prisma.medicamento.findMany({
@@ -949,6 +1028,7 @@ export function asegurarPlantillasEstandar(): Promise<void> {
         });
       }
       console.log(`[plantillas-receta] ${faltantes.length} plantilla(s) estándar inicializadas (v1).`);
+      await separarOpcionesJuntas();
     } catch (err) {
       console.error('[plantillas-receta] Error inicializando plantillas estándar:', err);
       inicializacionEnCurso = null; // permitir reintento

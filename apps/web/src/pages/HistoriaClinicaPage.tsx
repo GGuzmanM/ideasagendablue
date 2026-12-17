@@ -55,6 +55,7 @@ import { TIPO_DOC_LABEL } from '../api/recetas';
 import { historiaClinicaApi, ORIGEN_CONTROL_LABEL, type NotaErp } from '../api/historiaClinica';
 import toast from 'react-hot-toast';
 import { useConfirmarQuitar } from '../components/historiaClinica/DialogoConfirmar';
+import { FotoAmpliable, type FotoVisor } from '../components/historiaClinica/VisorFoto';
 import { faltantesAtencion } from '../utils/faltantesAtencion';
 import { usePendientesConsentimiento } from '../services/firmarConsentimientoService';
 import { fmtFechaLima } from '../utils/fechas';
@@ -1357,7 +1358,7 @@ type Pod = ReturnType<typeof usePodograma>;
 
 function FotoHistorial({ id }: { id: string }) {
   const { url } = useFotoUrl(id);
-  return <span className="w-14 h-10 rounded-md overflow-hidden bg-surface-container-low border border-outline-variant/30 shrink-0 inline-block">{url && <img src={url} alt="" className="w-full h-full object-cover" />}</span>;
+  return <FotoAmpliable foto={{ id }} className="w-14 h-10 rounded-md overflow-hidden bg-surface-container-low border border-outline-variant/30 shrink-0 inline-block">{url && <img src={url} alt="" className="w-full h-full object-cover" />}</FotoAmpliable>;
 }
 
 /** Modo Historial: zonas con registros (todas las visitas) y la línea de tiempo de la zona elegida. */
@@ -1733,13 +1734,14 @@ function PanelPodograma({ h, a }: { h: H; a: AtencionCompleta }) {
 }
 
 // ─── 1.8 · Fotos clínicas por atención + 1.9 antes/después ──────────────────
-function MiniaturaFoto({ foto, puedeEditar, onEliminar, onMedir }: { foto: FotoClinica; puedeEditar: boolean; onEliminar: () => void; onMedir?: () => void }) {
+function MiniaturaFoto({ foto, fotos, puedeEditar, onEliminar, onMedir }: { foto: FotoClinica; fotos: FotoVisor[]; puedeEditar: boolean; onEliminar: () => void; onMedir?: () => void }) {
   const { url } = useFotoUrl(foto.id);
   return (
     <div className="rounded-xl border border-outline-variant/30 overflow-hidden bg-surface-container-lowest">
-      <div className="aspect-[4/3] bg-surface-container-low flex items-center justify-center overflow-hidden">
+      <FotoAmpliable foto={fotoParaVisor(foto)} fotos={fotos} className="relative block w-full aspect-[4/3] bg-surface-container-low overflow-hidden">
         {url ? <img src={url} alt={foto.zona ?? 'Foto clínica'} className="w-full h-full object-cover" /> : <Skeleton className="w-full h-full" />}
-      </div>
+        <span className="absolute right-1.5 bottom-1.5 w-8 h-8 rounded-full bg-black/50 text-white material-symbols-outlined text-lg flex items-center justify-center" aria-hidden>zoom_in</span>
+      </FotoAmpliable>
       <div className="px-2 py-1.5 text-[11px] text-on-surface-variant flex items-center gap-1 flex-wrap">
         <span className="font-bold text-on-surface">{foto.zona || CATEGORIA_FOTO_LABEL[foto.categoria]}</span>
         {foto.pie && <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold uppercase text-[9px]">{PIE_LABEL[foto.pie]}</span>}
@@ -1756,6 +1758,8 @@ function MiniaturaFoto({ foto, puedeEditar, onEliminar, onMedir }: { foto: FotoC
 const etiquetaFoto = (x: { tomadaEn: string; zona: string | null; categoria: CategoriaFoto; pie: Pie | null }) =>
   `${fmtFechaLima(x.tomadaEn)} · ${x.zona || CATEGORIA_FOTO_LABEL[x.categoria]}${x.pie ? ` · ${PIE_LABEL[x.pie]}` : ''}`;
 
+const fotoParaVisor = (x: FotoClinica): FotoVisor => ({ id: x.id, titulo: etiquetaFoto(x) + (x.descripcion ? ` · ${x.descripcion}` : '') });
+
 type FotosHc = ReturnType<typeof useFotosClinicas>;
 
 /** Foto tomada o elegida que aún no se guarda: vista previa + sus datos; «Guardar» la sube a la atención. */
@@ -1764,7 +1768,9 @@ function FotoPorGuardar({ p, f }: { p: FotoPendiente; f: FotosHc }) {
   const set = (c: Partial<CamposPendiente>) => f.actualizarPendiente(p.id, c);
   return (
     <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/40 p-3 flex flex-col md:flex-row gap-3" data-testid="foto-por-guardar">
-      <img src={p.url} alt="Vista previa de la foto" className="w-full md:w-48 aspect-[4/3] object-cover rounded-lg bg-surface-container-low shrink-0" />
+      <FotoAmpliable foto={{ url: p.url, titulo: p.zona.trim() || 'Foto por guardar' }} className="block w-full md:w-48 self-start shrink-0">
+        <img src={p.url} alt="Vista previa de la foto" className="w-full aspect-[4/3] object-cover rounded-lg bg-surface-container-low" />
+      </FotoAmpliable>
       <div className="flex-1 min-w-0 space-y-2">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <div><label className={LBL}>Zona</label>
@@ -1878,7 +1884,7 @@ function PanelFotos({ h, a }: { h: H; a: AtencionCompleta }) {
         <h3 className="font-headline-sm text-headline-sm font-semibold text-on-surface flex items-center mb-3"><span className="material-symbols-outlined mr-2 text-primary">photo_library</span>Fotos de esta atención ({f.fotos.length})</h3>
         {f.fotos.length === 0 && <p className="text-sm text-on-surface-variant">Sin fotos en esta atención.{f.puedeEditar ? ' Toca «Tomar foto» arriba; la foto queda «por guardar» hasta que la guardes.' : ''}</p>}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {f.fotos.map((foto) => <MiniaturaFoto key={foto.id} foto={foto} puedeEditar={f.puedeEditar} onEliminar={() => quitar.pedir('¿Quitar esta foto?', 'Deja de verse en la historia (el archivo se conserva).', () => f.eliminarMut.mutate(foto.id))} onMedir={f.puedeEditar && foto.categoria === 'lesion' ? () => f.setFotoMedir(foto) : undefined} />)}
+          {f.fotos.map((foto) => <MiniaturaFoto key={foto.id} foto={foto} fotos={f.fotos.map(fotoParaVisor)} puedeEditar={f.puedeEditar} onEliminar={() => quitar.pedir('¿Quitar esta foto?', 'Deja de verse en la historia (el archivo se conserva).', () => f.eliminarMut.mutate(foto.id))} onMedir={f.puedeEditar && foto.categoria === 'lesion' ? () => f.setFotoMedir(foto) : undefined} />)}
         </div>
       </section>
       {quitar.dialogo}

@@ -6,6 +6,8 @@ import { USA_REDIS } from './config/colaModo';
  * métodos que el código usa (get/set/setex/del/keys/eval/call/ping/connect/on/quit), sin abrir
  * ningún socket. Efecto: la caché siempre "falla" (miss → se recalcula) y los locks devuelven
  * "OK" (fail-open — la garantía real de no-doble-booking son los índices únicos de la BD).
+ * OJO: NO hay contadores (incr/decr/expire): llamarlos lanza «incr is not a function». `mailQuota` lo atrapa y deja pasar
+ * el envío (sin Redis no hay tope diario de correos); cualquier uso nuevo debe hacer lo mismo o no depender de Redis.
  */
 function crearRedisStub(): Redis {
   const ok = async () => 'OK';

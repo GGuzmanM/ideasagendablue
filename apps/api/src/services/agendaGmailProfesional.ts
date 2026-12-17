@@ -12,7 +12,6 @@
  * (deja `outlookSyncError` para que el reintentador lo reprocese).
  */
 import { prisma } from '../db';
-import { redis } from '../redis';
 import { citaInicioUtc } from '../utils/fechaLima';
 import { enviarEmail, resendConfigurado, getRemitenteEmail } from './emailService';
 import { construirIcsAvanzado } from './emailTemplates';
@@ -35,14 +34,13 @@ export interface CitaParaGmailProf {
 }
 
 /**
- * SEQUENCE iCalendar por cita (Redis). Debe crecer en cada envío para que
- * Google reconozca la actualización en vez de duplicar el evento.
+ * SEQUENCE iCalendar: debe crecer en cada envío para que Google reconozca la actualización en vez de
+ * duplicar el evento. Sale del reloj (segundos desde 2020), no de un contador en Redis: el servidor
+ * trabaja sin Redis (COLA_MODO="db") y ahí `redis.incr` no existe, así que NINGUNA invitación salía
+ * («incr is not a function», 17-dic-2026). Siempre es mayor que los contadores chicos ya enviados.
  */
-async function siguienteSequence(citaId: string): Promise<number> {
-  const key = `mail:icsseq:${citaId}`;
-  const n = await redis.incr(key);
-  if (n === 1) await redis.expire(key, 400 * 24 * 3600); // cubre citas a futuro
-  return n - 1; // primera vez → 0
+export function siguienteSequence(ahora: Date = new Date()): number {
+  return Math.floor((ahora.getTime() - Date.UTC(2020, 0, 1)) / 1000);
 }
 
 function datosEvento(cita: CitaParaGmailProf) {
@@ -113,7 +111,7 @@ export async function notificarCitaGmailProfesional(
 
   const cancelar = accion === 'cancelar';
   const d = datosEvento(cita);
-  const sequence = await siguienteSequence(cita.id);
+  const sequence = siguienteSequence();
   const fromEmail = await getRemitenteEmail();
 
   const ics = construirIcsAvanzado(
@@ -162,7 +160,7 @@ export async function notificarReunionGmailProfesional(
   const uid = `reunion-prof-${bloqueo.id}@limablue.pe`;
   const titulo = `Reunión: ${bloqueo.motivo}`;
   const descripcion = `Reunión administrativa Limablue\n${bloqueo.motivo}`;
-  const sequence = await siguienteSequence(`reunion-${bloqueo.id}`);
+  const sequence = siguienteSequence();
   const fromEmail = await getRemitenteEmail();
 
   const ics = construirIcsAvanzado(

@@ -52,8 +52,9 @@ const itemQuitadoSchema = z.object({
   tratamientoDiagnosticoId: uuid.nullable().optional(),
   itemNombre: z.string().trim().min(1).max(300),
   tipoEvento: z.enum(['QUITADO', 'SIN_TRATAMIENTO_ORAL']).default('QUITADO'),
-  motivoCategoria: z.enum(['contraindicacion', 'criterio_medico', 'otro']),
-  motivoTexto: z.string().trim().min(20, 'El motivo clínico debe tener al menos 20 caracteres').max(1000),
+  // 17-dic-2026 (pedido de los médicos): quitar un predeterminado ya NO exige motivo; la observación es opcional.
+  motivoCategoria: z.enum(['contraindicacion', 'criterio_medico', 'otro']).default('criterio_medico'),
+  motivoTexto: z.string().trim().max(1000).default(''),
 });
 const emitirSchema = z.object({
   atencionId: uuid,

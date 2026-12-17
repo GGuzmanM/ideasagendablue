@@ -296,6 +296,15 @@
   }
 }
 
+/* Receta: lo que se acaba de agregar entra con un destello, para que se vea qué cambió. */
+@keyframes receta-entra {
+  0% { opacity: 0; transform: translateY(6px); box-shadow: 0 0 0 3px rgba(0, 68, 171, 0.25); }
+  60% { opacity: 1; transform: none; box-shadow: 0 0 0 3px rgba(0, 68, 171, 0.18); }
+  100% { box-shadow: none; }
+}
+.receta-entra { animation: receta-entra 0.55s ease-out; }
+@media (prefers-reduced-motion: reduce) { .receta-entra { animation: none; } }
+
 /* Modo navideño (components/navidad): focos de la guirnalda que titilan despacio. */
 @keyframes navidad-titilar {
   0%, 100% { opacity: 1; filter: drop-shadow(0 0 2.5px currentColor) brightness(1.15); }
