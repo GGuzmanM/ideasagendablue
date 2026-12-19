@@ -3,6 +3,7 @@
 // auditor de médicos. Tres hojas: Resumen (totales por sede y por médico), Atenciones (una fila por cita) y Procedimientos
 // (una fila por procedimiento: qué, pie y ubicación). Con «solo con procedimiento» quedan únicamente las visitas cuya atención tiene alguno.
 // 04-dic-2026: columna «Foto del consentimiento» (pedido de los doctores): si a la atención se le subió la foto del formato en papel.
+// 18-dic-2026: sin Fisioterapia (el auditor de médicos solo audita Podología y Baropodometría): ver `SIN_FISIOTERAPIA`.
 import ExcelJS from 'exceljs';
 import { prisma } from '../db';
 import { fechaAStr } from '../utils/fechaLima';
@@ -24,6 +25,13 @@ export interface OpcionesExcelVisor {
 }
 
 const ESTADOS_VISITA = ['llego', 'en_atencion', 'completada'] as const;
+/** Fuera del Excel: citas del área de Fisioterapia o atendidas por una fisioterapeuta (misma regla que `esAtencionFisio` de la pantalla). */
+export const SIN_FISIOTERAPIA = {
+  NOT: [
+    { unidadNegocio: { nombre: { contains: 'fisioterap', mode: 'insensitive' as const } } },
+    { profesional: { tipo: 'fisioterapeuta' as const } },
+  ],
+};
 const ESTADO_CITA: Record<string, string> = { llego: 'Llegó', en_atencion: 'En atención', completada: 'Completada' };
 const PIE: Record<string, string> = { izquierdo: 'pie izquierdo', derecho: 'pie derecho', ambos: 'ambos pies' };
 
@@ -49,7 +57,7 @@ function edadEn(nac: Date | null, ref: Date): number | null {
 
 async function cargarVisitas(o: OpcionesExcelVisor) {
   return prisma.cita.findMany({
-    where: { deletedAt: null, estado: { in: [...ESTADOS_VISITA] }, fecha: o.fecha, ...(o.sedeId ? { sedeId: o.sedeId } : {}), ...(o.medicoId ? { medicoId: o.medicoId } : {}) },
+    where: { deletedAt: null, estado: { in: [...ESTADOS_VISITA] }, fecha: o.fecha, ...SIN_FISIOTERAPIA, ...(o.sedeId ? { sedeId: o.sedeId } : {}), ...(o.medicoId ? { medicoId: o.medicoId } : {}) },
     select: {
       id: true, fecha: true, horaInicio: true, estado: true, slotGrupoId: true,
       llegoEn: true, enAtencionEn: true, completadaEn: true,
@@ -176,7 +184,7 @@ export async function generarExcelVisor(o: OpcionesExcelVisor) {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Limablue Agenda';
   wb.created = new Date();
-  const filtros = `${o.periodo} · Sede: ${o.sedeNombre}${o.medicoNombre ? ` · Médico: ${o.medicoNombre}` : ''} · ${o.soloConProcedimiento ? 'Solo visitas con procedimiento' : 'Todas las visitas'}`;
+  const filtros = `${o.periodo} · Podología y Baropodometría (sin Fisioterapia) · Sede: ${o.sedeNombre}${o.medicoNombre ? ` · Médico: ${o.medicoNombre}` : ''} · ${o.soloConProcedimiento ? 'Solo visitas con procedimiento' : 'Todas las visitas'}`;
   const generado = `Generado el ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima', dateStyle: 'long', timeStyle: 'short' })} por ${o.generadoPor}`;
 
   // 1) Resumen

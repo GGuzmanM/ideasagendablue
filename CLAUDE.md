@@ -290,6 +290,8 @@ packages/shared/     ← tipos TypeScript compartidos
   (`fotoConsentimiento` / `fotoDe` en `visorExcelService.ts`): «Sí» = algún consentimiento vigente de la visita con `archivoRuta` (foto del
   formato en papel); «No (firmado en tablet)» = hay consentimiento pero sin foto; «No» = ninguno. Cuenta los de la atención y los firmados
   desde la agenda antes de abrirla (solo llevan `citaId`); en un bloque combinado, los de cualquiera de sus dos citas.
+  **Sin Fisioterapia (18-dic-2026)**: el auditor de médicos solo audita Podología y Baropodometría; `SIN_FISIOTERAPIA` deja fuera el área de
+  Fisioterapia y a las fisioterapeutas (solo el Excel; la pantalla del Visor no cambia). Test: `visor-excel-sin-fisio`.
 - **Leer la historia desde otra sede (03-dic-2026)**: la historia es UNA por paciente. Las rutas de LECTURA de sus piezas (receta y su PDF,
   fotos, imágenes del podograma, consentimientos, constancias, resumen, anteriores) usaban `assertSede` y un médico de otra sede abría la
   historia pero la receta le respondía «No tienes acceso a esa sede». Ahora usan `hc.assertLecturaClinica(req, {sedeId, pacienteId})`: pasa
